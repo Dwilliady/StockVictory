@@ -184,27 +184,58 @@ function setDefaultSalesHistoryDate() {
             "salesHistoryDateTo"
         );
 
-    const datetimenow = new Date();
-    
 
-
-    if (!dateFrom.value) {
-
-        dateFrom.value =
-            new Date()
-                .toISOString()
-                .split("T")[0];
+    if (!dateFrom || !dateTo) {
+        return;
     }
 
 
-    if (!dateTo.value) {
+    const today =
+        new Date();
 
-        dateTo.value =
-            new Date()
-                .toISOString()
-                .split("T")[0];
 
-    }
+    const firstDay =
+        new Date(
+            today.getFullYear(),
+            today.getMonth(),
+            1
+        );
+
+
+    dateFrom.value =
+        formatInputDate(firstDay);
+
+    dateTo.value =
+        formatInputDate(today);
+
+}
+
+
+function formatInputDate(date) {
+
+    const year =
+        date.getFullYear();
+
+
+    const month =
+        String(
+            date.getMonth() + 1
+        ).padStart(
+            2,
+            "0"
+        );
+
+
+    const day =
+        String(
+            date.getDate()
+        ).padStart(
+            2,
+            "0"
+        );
+
+
+    return `${year}-${month}-${day}`;
 
 }
 
