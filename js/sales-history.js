@@ -44,56 +44,6 @@ async function initSalesHistory() {
 }
 
 
-/* =====================================================
-   LOAD SALES
-===================================================== */
-
-async function loadSalesHistory() {
-
-    const {
-        data,
-        error
-    } = await supabaseClient
-        .from("sales")
-        .select(`
-            id,
-            invoice_no,
-            customer_id,
-            sale_date,
-            total,
-            created_by,
-            status,
-            updated_at,
-            cancel_reason,
-            customers (
-                id,
-                customer_code,
-                company_name
-            ),
-            profiles (
-                id,
-                username,
-                full_name
-            )
-        `)
-        .order(
-            "sale_date",
-            {
-                ascending: false
-            }
-        );
-
-
-    if (error) {
-        throw error;
-    }
-
-
-    salesHistoryData =
-        data || [];
-
-}
-
 async function loadSalesHistoryRole() {
 
     const {
@@ -113,12 +63,11 @@ async function loadSalesHistoryRole() {
         String(data || "").toLowerCase() === "admin";
 
 
-    console.log(
-        "Sales History Role:",
-        data
-    );
-
 }
+
+/* =====================================================
+   LOAD SALES
+===================================================== */
 
 async function loadSalesHistory() {
 
@@ -2073,8 +2022,19 @@ async function changeSalesEditColor(
     }
 
 
+    /*
+       Stock yang tampil sudah dikurangi qty penjualan ini.
+       Tanpa menambahkan qty asli, baris lama bisa tampil
+       max = 0 padahal qty-nya 10.
+    */
+
+    const qtyCap =
+        Number(stock || 0) +
+        Number(selectedQty || 0);
+
+
     qtyInput.max =
-        stock;
+        qtyCap;
 
 
     calculateSalesEditRow(
@@ -2641,12 +2601,6 @@ async function saveSalesEdit() {
         }
 
 
-        console.log(
-            "Edit sale result:",
-            data
-        );
-
-
         const modal =
             bootstrap.Modal.getInstance(
                 modalElement
@@ -2826,12 +2780,6 @@ async function cancelSalesTransaction(
         if (error) {
             throw error;
         }
-
-
-        console.log(
-            "Cancel sale result:",
-            data
-        );
 
 
         alert(

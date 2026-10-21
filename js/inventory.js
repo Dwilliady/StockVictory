@@ -66,8 +66,6 @@ async function loadInventory() {
 
     inventoryData = data || [];
 
-    console.log("INVENTORY:", inventoryData);
-
 }
 
 /* =====================================================
@@ -565,7 +563,18 @@ async function loadStockColors() {
    SAVE ADD STOCK
 ===================================================== */
 
+/* Penjaga klik ganda: add_stock menambah stock,
+   jadi dua klik berarti stock bertambah dua kali */
+
+let addStockSaving = false;
+
+
 async function saveAddStock() {
+
+    if (addStockSaving) {
+        return;
+    }
+
 
     const itemId =
         document.getElementById(
@@ -620,6 +629,9 @@ async function saveAddStock() {
 
 
     try {
+
+        setAddStockLoading(true);
+
 
         const {
             error
@@ -692,7 +704,41 @@ async function saveAddStock() {
 
         window.location.href =
         "app.html?page=inventory";
+
+    } finally {
+
+        setAddStockLoading(false);
+
     }
+
+}
+
+
+/* Kunci tombol selama RPC berjalan */
+
+function setAddStockLoading(isLoading) {
+
+    addStockSaving = isLoading;
+
+
+    const button =
+        document.getElementById("btnAddStock");
+
+
+    if (!button) {
+        return;
+    }
+
+
+    button.disabled = isLoading;
+
+
+    button.innerHTML =
+        isLoading
+
+            ? '<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...'
+
+            : '<i class="bi bi-plus-lg me-1"></i>Tambah Stock';
 
 }
 

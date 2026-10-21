@@ -10,7 +10,39 @@ async function initDashboard() {
         ]);
     } catch (error) {
         console.error("Dashboard error:", error);
+        showDashboardError(error);
     }
+}
+
+
+/* Dashboard gagal dimuat tidak boleh terlihat
+   seperti toko tanpa penjualan */
+
+function showDashboardError(error) {
+
+    const container =
+        document.getElementById("pageContent");
+
+    if (!container) {
+        return;
+    }
+
+
+    const box =
+        document.createElement("div");
+
+    box.className = "alert alert-danger";
+
+    box.innerHTML =
+        "Gagal memuat dashboard: " +
+        escapeHtml(
+            error?.message ||
+            "kesalahan tidak diketahui"
+        );
+
+
+    container.prepend(box);
+
 }
 
 
@@ -21,35 +53,6 @@ async function initDashboard() {
 async function loadDashboardSummary() {
 
     try {
-
-        /* =========================
-           TOTAL ITEM
-        ========================= */
-
-        const {
-            count: itemCount,
-            error: itemError
-        } = await supabaseClient
-
-            .from("items")
-
-            .select(
-                "id",
-                {
-                    count: "exact",
-                    head: true
-                }
-            )
-
-            .eq(
-                "status",
-                true
-            );
-
-
-        if (itemError) {
-            throw itemError;
-        }
 
         /* =========================
            TOTAL STOCK
@@ -593,6 +596,8 @@ async function loadSalesCharts() {
                 .select("sale_date, total")
                 .gte("sale_date", ytdStart)
                 .lt("sale_date", ytdEnd)
+                // Transaksi batal bukan omzet
+                .eq("status", "COMPLETED")
                 .order("sale_date", { ascending: true });
 
         if (ytdError) throw ytdError;
@@ -655,6 +660,8 @@ async function loadSalesCharts() {
                 .select("sale_date, total")
                 .gte("sale_date", monthStart)
                 .lt("sale_date", nextMonth)
+                // Transaksi batal bukan omzet
+                .eq("status", "COMPLETED")
                 .order("sale_date", { ascending: true });
 
         if (mtdError) throw mtdError;

@@ -29,8 +29,11 @@ async function initSales() {
         ]);
 
 
+        // Tanggal lokal toko (WIB), bukan UTC.
+        // toISOString() akan memberi tanggal kemarin
+        // untuk transaksi sebelum jam 07:00 WIB.
         document.getElementById("saleDate").value =
-            new Date().toISOString().split("T")[0];
+            formatLocalDateISO();
 
 
         addSaleRow();
@@ -675,12 +678,6 @@ async function processSaleBarcode(
     }
 
 
-    console.log(
-        "SCAN BARCODE:",
-        cleanBarcode
-    );
-
-
     /*
        Cari inventory berdasarkan:
        
@@ -777,6 +774,26 @@ async function processSaleBarcode(
 
 
     /*
+       Stock habis: jangan tambahkan barang
+    */
+
+    if (Number(inventory.stock || 0) <= 0) {
+
+        alert(
+            `${inventory.items.code} - ${inventory.colors.color_no} tidak memiliki stock.`
+        );
+
+
+        scannerInput.value = "";
+
+        scannerInput.focus();
+
+
+        return false;
+    }
+
+
+    /*
        Cari apakah Item + Warna
        sudah ada di grid
     */
@@ -817,9 +834,9 @@ async function processSaleBarcode(
             Number(inventory.stock || 0);
 
 
-        qtyInput.value =
-            currentQty + 1;
-
+        // Cek dulu, baru naikkan qty.
+        // Kalau dibalik, input sudah berisi stock + 1
+        // padahal qty yang dikirim ke server tetap naik.
         if (currentQty >= stock) {
 
             alert(
@@ -831,6 +848,11 @@ async function processSaleBarcode(
 
             return false;
         }
+
+
+        qtyInput.value =
+            currentQty + 1;
+
 
         calculateSaleRow(
             rowId
@@ -1306,16 +1328,40 @@ function addSaleRow() {
 
 
 /* =====================================================
+   RESET BARIS TRANSAKSI
+   Dipakai setelah transaksi tersimpan, tanpa
+   meninggalkan halaman.
+===================================================== */
+
+function resetSaleRows() {
+
+    const tbody =
+        document.getElementById(
+            "saleDetailBody"
+        );
+
+
+    if (!tbody) {
+        return;
+    }
+
+
+    tbody.innerHTML = "";
+
+
+    addSaleRow();
+
+
+    calculateSaleTotal();
+
+}
+
+
+/* =====================================================
    CHANGE ITEM
 ===================================================== */
 
 async function changeSaleItem(rowId) {
-
-    console.log(
-        "CHANGE ITEM START",
-        rowId
-    );
-
 
     const itemId =
         document.getElementById(
@@ -1352,6 +1398,10 @@ async function changeSaleItem(rowId) {
 
     stockElement.textContent =
         "-";
+
+
+    // Stock belum diketahui untuk baris ini
+    stockElement.removeAttribute("data-value");
 
 
     priceElement.textContent =
@@ -1431,12 +1481,6 @@ async function changeSaleItem(rowId) {
         document.getElementById(
             "saleDate"
         ).value;
-
-
-    console.log(
-        "GET PRICE DONE",
-        rowId
-    );
 
 
     if (!saleDate) {
@@ -1534,6 +1578,8 @@ function changeSaleColor(rowId) {
         stockElement.textContent =
             "-";
 
+        stockElement.removeAttribute("data-value");
+
         return;
 
     }
@@ -1555,10 +1601,38 @@ function changeSaleColor(rowId) {
         );
 
 
+    /*
+       Tidak ada baris inventory untuk item + warna ini:
+       stock tidak diketahui. Jangan dianggap 0, supaya
+       item tetap bisa dijual.
+    */
+
+    if (!inventory) {
+
+        stockElement.textContent =
+            "-";
+
+        stockElement.removeAttribute("data-value");
+
+        calculateSaleRow(
+            rowId
+        );
+
+        return;
+
+    }
+
+
     const stock =
         Number(
-            inventory?.stock || 0
+            inventory.stock || 0
         );
+
+
+    // Angka stock disimpan juga di dataset, karena
+    // calculateSaleRow() membaca dari sini
+    stockElement.dataset.value =
+        stock;
 
 
     stockElement.textContent =
@@ -1669,11 +1743,15 @@ function calculateSaleRow(
     rowId
 ) {
 
-    const qty =
+    const qtyInput =
+        document.getElementById(
+            `saleQty_${rowId}`
+        );
+
+
+    let qty =
         Number(
-            document.getElementById(
-                `saleQty_${rowId}`
-            ).value || 0
+            qtyInput.value || 0
         );
 
 
@@ -1694,24 +1772,47 @@ function calculateSaleRow(
             priceElement.dataset.value || 0
         );
 
-    const stockElement =
-        Number(
-            document.getElementById(
-                `saleStock_${rowId}`
-            ).dataset.value || 0
-        );
+    const stockText =
+        document.getElementById(
+            `saleStock_${rowId}`
+        ).dataset.value;
 
-    if (stockElement !== 0 && qty > stockElement) {  
+
+    // null = stock belum diketahui (item/warna belum dipilih)
+    const maxStock =
+        stockText === undefined ||
+        stockText === ""
+            ? null
+            : Number(stockText);
+
+
+    if (
+        maxStock !== null &&
+        !Number.isNaN(maxStock) &&
+        qty > maxStock
+    ) {
+
         alert(
-            'Qty melebihi dari Stock yang ada'
+            `Qty melebihi stock yang ada (${formatStock(maxStock)}).`
         );
 
 
         qty =
-            stockElement;
+            maxStock;
+
 
         qtyInput.value =
-            stockElement;
+            maxStock;
+
+    }
+
+
+    if (qty < 0) {
+
+        qty = 0;
+
+        qtyInput.value = 0;
+
     }
 
 
@@ -2000,6 +2101,28 @@ async function saveSale() {
             }
 
 
+            const price =
+                Number(
+                    document.getElementById(
+                        `salePrice_${rowId}`
+                    ).dataset.value || 0
+                );
+
+
+            // Item tanpa harga tidak boleh ikut tersimpan
+            // sebagai transaksi Rp0
+            if (!price || price <= 0) {
+
+                alert(
+                    "Ada item yang belum memiliki harga. " +
+                    "Lengkapi dulu di Master Harga."
+                );
+
+                return;
+
+            }
+
+
             details.push({
 
                 item_id:
@@ -2078,6 +2201,36 @@ async function saveSale() {
             result.data;
 
 
+        /*
+           Transaksi sudah tersimpan: kosongkan keranjang.
+
+           Dua alasan:
+           1. tombol Simpan aktif kembali (lihat finally),
+              jadi tanpa reset data yang sama bisa
+              terkirim dua kali;
+           2. stock di database sudah berkurang, jadi
+              snapshot stock harus diambil ulang.
+        */
+
+        resetSaleRows();
+
+
+        try {
+
+            await loadSaleInventory();
+
+        } catch (refreshError) {
+
+            // Transaksi sudah berhasil; stock basi
+            // bukan alasan menampilkan error ke kasir
+            console.warn(
+                "Gagal memuat ulang stock:",
+                refreshError
+            );
+
+        }
+
+
         showSaleSuccessModal(
             saleData
         );
@@ -2096,7 +2249,10 @@ async function saveSale() {
             "Terjadi kesalahan saat menyimpan transaksi."
         );
 
+    } finally {
 
+        // Tombol selalu bisa dipakai lagi, termasuk
+        // saat modal ditutup lewat tombol X
         const saveButton =
             document.getElementById(
                 "btnSaveSale"
@@ -2171,11 +2327,22 @@ function printSavedSale() {
     }
 
 
-    window.open(
-        `print-sale.html?id=${savedSaleId}`,
-        "_blank"
-    );
+    const printWindow =
+        window.open(
+            `print-sale.html?id=${savedSaleId}`,
+            "_blank"
+        );
 
+
+    // Popup diblokir browser: kasir harus tahu
+    // invoice tidak akan tercetak
+    if (!printWindow) {
+
+        alert(
+            "Jendela cetak diblokir browser. Izinkan popup untuk situs ini, lalu klik Print Invoice lagi."
+        );
+
+    }
 }
 
 

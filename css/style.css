@@ -23,6 +23,27 @@ body {
     transition: .25s;
 }
 
+
+/* =========================================
+   SIDEBAR COLLAPSE (DESKTOP)
+   Tombol hamburger di layar lebar menyembunyikan
+   sidebar, bukan sekadar memberi class tanpa efek
+========================================= */
+
+@media (min-width: 992px) {
+
+    .sidebar.collapsed {
+
+        width: 0;
+        min-width: 0;
+
+        overflow: hidden;
+
+        border-right: 0;
+    }
+
+}
+
 .sidebar-header {
 
     height: 65px;

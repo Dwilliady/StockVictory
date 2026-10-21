@@ -162,6 +162,12 @@ async function loadReports() {
                 dateTo
             )
 
+            // Transaksi batal tidak dihitung sebagai omzet
+            .eq(
+                "status",
+                "COMPLETED"
+            )
+
             .order(
                 "sale_date",
                 {
@@ -209,14 +215,16 @@ async function loadReports() {
                 )
             `)
 
+            // created_at bertipe timestamp UTC, jadi
+            // batas hari harus memakai offset lokal (WIB)
             .gte(
                 "created_at",
-                `${dateFrom}T00:00:00`
+                localDayStartISO(dateFrom)
             )
 
             .lt(
                 "created_at",
-                `${getNextDate(dateTo)}T00:00:00`
+                localDayStartISO(getNextDate(dateTo))
             )
 
             .order(
@@ -947,8 +955,6 @@ function renderReportDetail() {
         document.getElementById(
             "reportDetailTableBody"
         );
-
-    console.log(reportDetailData);
 
     if (!reportDetailData.length) {
 

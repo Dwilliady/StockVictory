@@ -437,9 +437,10 @@ function openPriceModal() {
     document.getElementById(
         "priceEffectiveFrom"
     ).value =
-        new Date()
-            .toISOString()
-            .split("T")[0];
+        // Tanggal lokal (WIB), bukan UTC:
+        // harga yang diinput pagi hari tidak boleh
+        // berlaku surut sejak kemarin
+        formatLocalDateISO();
 
 
     fillPriceItemDropdown();

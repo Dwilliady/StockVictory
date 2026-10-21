@@ -97,6 +97,10 @@ const menuConfig = [
 
 let currentPage = null;
 
+// Penjaga agar respons fetch lama tidak menimpa halaman baru
+let pageRequestToken = 0;
+let pageRequestController = null;
+
 
 // =========================================
 // DEFAULT PAGE BERDASARKAN ROLE
@@ -144,6 +148,20 @@ document.addEventListener(
 
             return;
         }
+
+
+        // =========================================
+        // CEK MASA BERLAKU SESI (1 HARI)
+        // =========================================
+
+        if (!(await ensureValidSession())) {
+
+            return;
+        }
+
+
+        // Pantau sesi selama aplikasi terbuka
+        startSessionWatcher();
 
 
         // =========================================
@@ -316,7 +334,8 @@ document.addEventListener(
         if (!requestedPage) {
 
             loadPage(
-                getDefaultPage(user.role)
+                getDefaultPage(user.role),
+                "replace"
             );
 
             return;
@@ -325,7 +344,7 @@ document.addEventListener(
 
         // Kalau URL punya page,
         // loadPage akan cek permission
-        loadPage(requestedPage);
+        loadPage(requestedPage, "replace");
 
     }
 );
@@ -518,7 +537,7 @@ function buildSidebar(role) {
 // LOAD PAGE
 // =========================================
 
-function loadPage(page) {
+function loadPage(page, historyMode) {
 
     const user =
         JSON.parse(
@@ -583,6 +602,8 @@ function loadPage(page) {
 
     // =========================================
     // UPDATE URL
+    // "push"    = klik menu
+    // "replace" = tombol back/forward browser
     // =========================================
 
     const currentUrl =
@@ -594,23 +615,67 @@ function loadPage(page) {
         new URL(currentUrl, window.location.href).href
     ) {
 
-        window.history.pushState(
-            {
-                page: page
-            },
-            "",
-            currentUrl
-        );
+        const state = {
+            page: page
+        };
+
+
+        if (historyMode === "replace") {
+
+            window.history.replaceState(
+                state,
+                "",
+                currentUrl
+            );
+
+        } else {
+
+            window.history.pushState(
+                state,
+                "",
+                currentUrl
+            );
+
+        }
 
     }
 
 
     // =========================================
+    // BATALKAN REQUEST SEBELUMNYA
+    // =========================================
+
+    const token = ++pageRequestToken;
+
+
+    if (pageRequestController) {
+
+        pageRequestController.abort();
+
+    }
+
+
+    const controller =
+        new AbortController();
+
+    pageRequestController = controller;
+
+
+    showPageLoading();
+
+
+    // =========================================
     // LOAD HTML
+    // cache: "no-store" supaya file halaman
+    // tidak tersaji dari cache browser
     // =========================================
 
     fetch(
-        `pages/${page}.html`
+        `pages/${page}.html`,
+        {
+            cache: "no-store",
+            signal: controller.signal
+        }
     )
 
         .then(function (response) {
@@ -630,6 +695,12 @@ function loadPage(page) {
 
         .then(function (html) {
 
+            // Respons lama (user sudah pindah halaman)
+            if (token !== pageRequestToken) {
+                return;
+            }
+
+
             const pageContent =
                 document.getElementById(
                     "pageContent"
@@ -648,12 +719,23 @@ function loadPage(page) {
             updateActiveMenu(page);
 
 
-            initializePage(page);
+            runPageInitializer(page);
 
         })
 
 
         .catch(function (error) {
+
+            // Request yang sengaja dibatalkan
+            if (
+                error.name === "AbortError" ||
+                token !== pageRequestToken
+            ) {
+
+                return;
+
+            }
+
 
             console.error(
                 "Load page error:",
@@ -687,6 +769,74 @@ function loadPage(page) {
 
 
 // =========================================
+// LOADING HALAMAN
+// =========================================
+
+function showPageLoading() {
+
+    const pageContent =
+        document.getElementById(
+            "pageContent"
+        );
+
+
+    if (!pageContent) {
+        return;
+    }
+
+
+    pageContent.innerHTML = `
+        <div class="d-flex align-items-center justify-content-center py-5 text-muted">
+            <span
+                class="spinner-border spinner-border-sm me-2"
+                role="status"
+                aria-hidden="true">
+            </span>
+            Memuat halaman...
+        </div>
+    `;
+
+}
+
+
+// =========================================
+// TOMBOL BACK / FORWARD BROWSER
+// =========================================
+
+window.addEventListener(
+    "popstate",
+    function (event) {
+
+        // Belum login → biarkan alur login berjalan
+        if (
+            !sessionStorage.getItem(
+                "inventory_user"
+            )
+        ) {
+
+            return;
+
+        }
+
+
+        const params =
+            new URLSearchParams(
+                window.location.search
+            );
+
+
+        const page =
+            (event.state && event.state.page) ||
+            params.get("page");
+
+
+        loadPage(page, "replace");
+
+    }
+);
+
+
+// =========================================
 // ACTIVE MENU
 // =========================================
 
@@ -707,11 +857,52 @@ function updateActiveMenu(page) {
 
 
 // =========================================
+// JALANKAN INIT HALAMAN
+// Error saat init (sync maupun async) tidak
+// boleh menjadi unhandled rejection
+// =========================================
+
+function runPageInitializer(page) {
+
+    try {
+
+        const result =
+            initializePage(page);
+
+
+        if (
+            result &&
+            typeof result.catch === "function"
+        ) {
+
+            result.catch(function (error) {
+
+                console.error(
+                    "Init page error:",
+                    error
+                );
+
+            });
+
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Init page error:",
+            error
+        );
+
+    }
+
+}
+
+
+// =========================================
 // INITIALIZE PAGE
 // =========================================
 
 function initializePage(page) {
-
     switch (page) {
 
         case "dashboard":
@@ -721,7 +912,7 @@ function initializePage(page) {
                 "function"
             ) {
 
-                initDashboard();
+                return initDashboard();
 
             }
 
@@ -735,7 +926,7 @@ function initializePage(page) {
                 "function"
             ) {
 
-                initInventory();
+                return initInventory();
 
             }
 
@@ -749,7 +940,7 @@ function initializePage(page) {
                 "function"
             ) {
 
-                initSales();
+                return initSales();
 
             }
 
@@ -763,7 +954,7 @@ function initializePage(page) {
                 "function"
             ) {
 
-                initSalesHistory();
+                return initSalesHistory();
 
             }
 
@@ -777,7 +968,7 @@ function initializePage(page) {
                 "function"
             ) {
 
-                initItems();
+                return initItems();
 
             }
 
@@ -791,7 +982,7 @@ function initializePage(page) {
                 "function"
             ) {
 
-                initColors();
+                return initColors();
 
             }
 
@@ -805,7 +996,7 @@ function initializePage(page) {
                 "function"
             ) {
 
-                initPrices();
+                return initPrices();
 
             }
 
@@ -819,7 +1010,7 @@ function initializePage(page) {
                 "function"
             ) {
 
-                initCustomers();
+                return initCustomers();
 
             }
 
@@ -833,7 +1024,7 @@ function initializePage(page) {
                 "function"
             ) {
 
-                initReports();
+                return initReports();
 
             }
 

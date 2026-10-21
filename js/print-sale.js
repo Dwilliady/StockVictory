@@ -16,6 +16,14 @@ async function initPrintSale() {
 
     try {
 
+        // Sesi berlaku 1 hari
+        if (!(await ensureValidSession())) {
+
+            return;
+
+        }
+
+
         const params =
             new URLSearchParams(
                 window.location.search
