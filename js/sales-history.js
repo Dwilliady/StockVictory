@@ -34,7 +34,7 @@ async function initSalesHistory() {
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengambil riwayat penjualan: " +
             error.message
         );
@@ -603,7 +603,7 @@ async function showSalesDetail(
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengambil detail transaksi: " +
             error.message
         );
@@ -840,7 +840,7 @@ function printSalesInvoice() {
 
     if (!currentSalesDetailId) {
 
-        alert(
+        showToast(
             "Data transaksi tidak ditemukan."
         );
 
@@ -999,7 +999,7 @@ async function editSalesTransaction(
 
     if (!salesHistoryIsAdmin) {
 
-        alert(
+        showToast(
             "Hanya admin yang dapat mengedit transaksi."
         );
 
@@ -1021,7 +1021,7 @@ async function editSalesTransaction(
 
     if (!sale) {
 
-        alert(
+        showToast(
             "Data transaksi tidak ditemukan."
         );
 
@@ -1032,7 +1032,7 @@ async function editSalesTransaction(
 
     if (sale.status !== "COMPLETED") {
 
-        alert(
+        showToast(
             "Transaksi ini tidak dapat diedit."
         );
 
@@ -1099,7 +1099,7 @@ async function editSalesTransaction(
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengambil data transaksi: " +
             error.message
         );
@@ -2372,7 +2372,7 @@ function validateSalesEditDuplicateItems() {
 
         if (combinations.has(key)) {
 
-            alert(
+            showToast(
                 "Item dan warna yang sama tidak boleh muncul lebih dari satu kali."
             );
 
@@ -2393,7 +2393,7 @@ async function saveSalesEdit() {
 
     if (!salesHistoryIsAdmin) {
 
-        alert(
+        showToast(
             "Hanya admin yang dapat mengedit transaksi."
         );
 
@@ -2430,7 +2430,7 @@ async function saveSalesEdit() {
 
     if (!saleId) {
 
-        alert(
+        showToast(
             "ID transaksi tidak ditemukan."
         );
 
@@ -2441,7 +2441,7 @@ async function saveSalesEdit() {
 
     if (!customerId) {
 
-        alert(
+        showToast(
             "Customer harus dipilih."
         );
 
@@ -2452,7 +2452,7 @@ async function saveSalesEdit() {
 
     if (!saleDate) {
 
-        alert(
+        showToast(
             "Tanggal transaksi harus diisi."
         );
 
@@ -2469,7 +2469,7 @@ async function saveSalesEdit() {
 
     if (!rows.length) {
 
-        alert(
+        showToast(
             "Detail transaksi belum diisi."
         );
 
@@ -2528,7 +2528,7 @@ async function saveSalesEdit() {
             !colorId
         ) {
 
-            alert(
+            showToast(
                 "Semua Item dan Warna harus dipilih."
             );
 
@@ -2542,7 +2542,7 @@ async function saveSalesEdit() {
             qty <= 0
         ) {
 
-            alert(
+            showToast(
                 "Qty harus lebih dari 0."
             );
 
@@ -2612,7 +2612,7 @@ async function saveSalesEdit() {
         }
 
 
-        alert(
+        showToast(
             "Transaksi berhasil diperbarui."
         );
 
@@ -2656,7 +2656,7 @@ async function saveSalesEdit() {
         );
 
 
-        alert(
+        showToast(
             "Gagal menyimpan perubahan: " +
             error.message
         );
@@ -2684,7 +2684,7 @@ async function cancelSalesTransaction(
 
     if (!salesHistoryIsAdmin) {
 
-        alert(
+        showToast(
             "Hanya admin yang dapat membatalkan transaksi."
         );
 
@@ -2706,7 +2706,7 @@ async function cancelSalesTransaction(
 
     if (!sale) {
 
-        alert(
+        showToast(
             "Data transaksi tidak ditemukan."
         );
 
@@ -2717,7 +2717,7 @@ async function cancelSalesTransaction(
 
     if (sale.status !== "COMPLETED") {
 
-        alert(
+        showToast(
             "Transaksi ini sudah tidak dapat dibatalkan."
         );
 
@@ -2743,7 +2743,7 @@ async function cancelSalesTransaction(
 
     if (!cleanReason) {
 
-        alert(
+        showToast(
             "Alasan pembatalan harus diisi."
         );
 
@@ -2782,7 +2782,7 @@ async function cancelSalesTransaction(
         }
 
 
-        alert(
+        showToast(
             "Transaksi berhasil dibatalkan."
         );
 
@@ -2820,7 +2820,7 @@ async function cancelSalesTransaction(
         );
 
 
-        alert(
+        showToast(
             "Gagal membatalkan transaksi: " +
             error.message
         );
@@ -2833,7 +2833,7 @@ function editCurrentSalesTransaction() {
 
     if (!currentSalesDetailId) {
 
-        alert(
+        showToast(
             "Data transaksi tidak ditemukan."
         );
 
@@ -2876,7 +2876,7 @@ function cancelCurrentSalesTransaction() {
 
     if (!currentSalesDetailId) {
 
-        alert(
+        showToast(
             "Data transaksi tidak ditemukan."
         );
 

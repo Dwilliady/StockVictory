@@ -18,7 +18,7 @@ async function initReports() {
             error
         );
 
-        alert(
+        showToast(
             "Gagal memuat laporan: " +
             error.message
         );
@@ -92,7 +92,7 @@ async function loadReports() {
 
         if (!dateFrom || !dateTo) {
 
-            alert(
+            showToast(
                 "Tanggal dari dan tanggal sampai harus diisi."
             );
 
@@ -102,7 +102,7 @@ async function loadReports() {
 
         if (dateFrom > dateTo) {
 
-            alert(
+            showToast(
                 "Tanggal Dari tidak boleh lebih besar dari Tanggal Sampai."
             );
 
@@ -327,7 +327,7 @@ async function loadReports() {
             error
         );
 
-        alert(
+        showToast(
             "Gagal memuat laporan: " +
             error.message
         );

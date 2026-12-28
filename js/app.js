@@ -232,7 +232,7 @@ document.addEventListener(
 
             await supabaseClient.auth.signOut();
 
-            alert("Role user tidak valid.");
+            showToast("Role user tidak valid.");
 
             window.location.href = "index.html";
 
@@ -248,7 +248,7 @@ document.addEventListener(
 
             await supabaseClient.auth.signOut();
 
-            alert("User tidak aktif.");
+            showToast("User tidak aktif.");
 
             window.location.href = "index.html";
 

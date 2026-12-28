@@ -61,7 +61,7 @@ async function initSales() {
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengambil data penjualan: " +
             error.message
         );
@@ -745,7 +745,7 @@ async function processSaleBarcode(
 
     if (!inventory) {
 
-        alert(
+        showToast(
             `Barcode "${cleanBarcode}" tidak ditemukan.`
         );
 
@@ -779,7 +779,7 @@ async function processSaleBarcode(
 
     if (Number(inventory.stock || 0) <= 0) {
 
-        alert(
+        showToast(
             `${inventory.items.code} - ${inventory.colors.color_no} tidak memiliki stock.`
         );
 
@@ -839,7 +839,7 @@ async function processSaleBarcode(
         // padahal qty yang dikirim ke server tetap naik.
         if (currentQty >= stock) {
 
-            alert(
+            showToast(
                 `Qty ${inventory.items.code} - ${inventory.colors.color_no} tidak boleh lebih dari stock ${stock}.`
             );
 
@@ -1539,7 +1539,7 @@ async function changeSaleItem(rowId) {
         );
 
 
-        alert(
+        showToast(
             "Gagal mengambil harga: " +
             error.message
         );
@@ -1792,7 +1792,7 @@ function calculateSaleRow(
         qty > maxStock
     ) {
 
-        alert(
+        showToast(
             `Qty melebihi stock yang ada (${formatStock(maxStock)}).`
         );
 
@@ -2003,7 +2003,7 @@ async function saveSale() {
 
         if (!customerId) {
 
-            alert(
+            showToast(
                 "Customer harus dipilih."
             );
 
@@ -2014,7 +2014,7 @@ async function saveSale() {
 
         if (!saleDate) {
 
-            alert(
+            showToast(
                 "Tanggal transaksi harus diisi."
             );
 
@@ -2025,7 +2025,7 @@ async function saveSale() {
 
         if (rows.length === 0) {
 
-            alert(
+            showToast(
                 "Detail transaksi belum diisi."
             );
 
@@ -2070,7 +2070,7 @@ async function saveSale() {
 
             if (!itemId) {
 
-                alert(
+                showToast(
                     "Item harus dipilih pada semua baris."
                 );
 
@@ -2081,7 +2081,7 @@ async function saveSale() {
 
             if (!colorId) {
 
-                alert(
+                showToast(
                     "Warna harus dipilih pada semua baris."
                 );
 
@@ -2092,7 +2092,7 @@ async function saveSale() {
 
             if (qty <= 0) {
 
-                alert(
+                showToast(
                     "Quantity harus lebih dari 0."
                 );
 
@@ -2113,7 +2113,7 @@ async function saveSale() {
             // sebagai transaksi Rp0
             if (!price || price <= 0) {
 
-                alert(
+                showToast(
                     "Ada item yang belum memiliki harga. " +
                     "Lengkapi dulu di Master Harga."
                 );
@@ -2147,7 +2147,7 @@ async function saveSale() {
             )
         ) {
 
-            alert(
+            showToast(
                 "Item dan warna yang sama tidak boleh dimasukkan lebih dari satu kali."
             );
 
@@ -2244,7 +2244,7 @@ async function saveSale() {
         );
 
 
-        alert(
+        showToast(
             error.message ||
             "Terjadi kesalahan saat menyimpan transaksi."
         );
@@ -2318,7 +2318,7 @@ function printSavedSale() {
 
     if (!savedSaleId) {
 
-        alert(
+        showToast(
             "Data transaksi tidak ditemukan."
         );
 
@@ -2338,7 +2338,7 @@ function printSavedSale() {
     // invoice tidak akan tercetak
     if (!printWindow) {
 
-        alert(
+        showToast(
             "Jendela cetak diblokir browser. Izinkan popup untuk situs ini, lalu klik Print Invoice lagi."
         );
 
@@ -2645,7 +2645,7 @@ async function startSelectedSaleCamera() {
 
 async function switchSaleCamera() {
     if (!saleCameraDevices || saleCameraDevices.length < 2) {
-        alert("Perangkat hanya memiliki satu kamera.");
+        showToast("Perangkat hanya memiliki satu kamera.");
         return;
     }
 

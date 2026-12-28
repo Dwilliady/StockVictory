@@ -20,7 +20,7 @@ async function initCustomers() {
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengambil data customer: " +
             error.message
         );
@@ -320,7 +320,7 @@ function editCustomer(id) {
 
     if (!customer) {
 
-        alert(
+        showToast(
             "Data customer tidak ditemukan."
         );
 
@@ -475,7 +475,7 @@ async function saveCustomer() {
 
     if (!companyName) {
 
-        alert(
+        showToast(
             "Nama Customer harus diisi."
         );
 
@@ -571,13 +571,13 @@ async function saveCustomer() {
                 "23505"
             ) {
 
-                alert(
+                showToast(
                     "Kode Customer sudah digunakan."
                 );
 
             } else {
 
-                alert(
+                showToast(
                     "Gagal menyimpan customer: " +
                     error.message
                 );
@@ -589,7 +589,7 @@ async function saveCustomer() {
         }
 
 
-        alert(
+        showToast(
             id
                 ? "Customer berhasil diperbarui."
                 : "Customer berhasil ditambahkan."
@@ -608,7 +608,7 @@ async function saveCustomer() {
         );
 
 
-        alert(
+        showToast(
             "Terjadi kesalahan: " +
             error.message
         );
@@ -680,7 +680,7 @@ async function toggleCustomerStatus(
         );
 
 
-        alert(
+        showToast(
             "Gagal mengubah status customer: " +
             error.message
         );

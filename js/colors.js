@@ -53,7 +53,7 @@ async function loadColors() {
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengambil data warna."
         );
 
@@ -107,7 +107,7 @@ async function loadColorItems(
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengambil data Item."
         );
 
@@ -530,7 +530,7 @@ function printColorLabels(id) {
 
     if (!color) {
 
-        alert(
+        showToast(
             "Data warna tidak ditemukan."
         );
 
@@ -544,7 +544,7 @@ function printColorLabels(id) {
 
     if (!item) {
 
-        alert(
+        showToast(
             "Data Item tidak ditemukan."
         );
 
@@ -646,7 +646,7 @@ function printColorLabels(id) {
 
             if (!canvas) {
 
-                alert(
+                showToast(
                     "Gagal membuat QR Code."
                 );
 
@@ -679,7 +679,7 @@ function printColorLabels(id) {
 
             if (!printWindow) {
 
-                alert(
+                showToast(
                     "Popup diblokir browser. Silakan izinkan popup untuk website ini."
                 );
 
@@ -1241,7 +1241,7 @@ function editColor(id) {
 
     if (!color) {
 
-        alert(
+        showToast(
             "Data warna tidak ditemukan."
         );
 
@@ -1395,7 +1395,7 @@ async function saveColor() {
 
     if (!itemId) {
 
-        alert(
+        showToast(
             "Silakan pilih Item."
         );
 
@@ -1405,7 +1405,7 @@ async function saveColor() {
 
     if (!colorNo) {
 
-        alert(
+        showToast(
             "No. Warna wajib diisi."
         );
 
@@ -1415,7 +1415,7 @@ async function saveColor() {
 
     if (!colorName) {
 
-        alert(
+        showToast(
             "Nama Warna wajib diisi."
         );
 
@@ -1506,13 +1506,13 @@ async function saveColor() {
             "23505"
         ) {
 
-            alert(
+            showToast(
                 "No. Warna tersebut sudah digunakan pada Item yang dipilih."
             );
 
         } else {
 
-            alert(
+            showToast(
                 "Gagal menyimpan data warna."
             );
 
@@ -1526,7 +1526,7 @@ async function saveColor() {
     // SUCCESS
     // =============================================
 
-    alert(
+    showToast(
         id
             ? "Data warna berhasil diperbarui."
             : "Data warna berhasil ditambahkan."
@@ -1605,7 +1605,7 @@ async function toggleColorStatus(
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengubah status warna."
         );
 

@@ -192,7 +192,7 @@ async function saveAdminEmployee(event) {
     };
 
     if (!payload.employee_code || !payload.full_name) {
-        alert("Kode dan nama karyawan wajib diisi.");
+        showToast("Kode dan nama karyawan wajib diisi.");
         return;
     }
 
@@ -216,9 +216,9 @@ async function saveAdminEmployee(event) {
 
         if (error) {
             if (error.code === "23505") {
-                alert(`Kode karyawan ${payload.employee_code} sudah digunakan.`);
+                showToast(`Kode karyawan ${payload.employee_code} sudah digunakan.`);
             } else {
-                alert(`Gagal menyimpan karyawan: ${error.message}`);
+                showToast(`Gagal menyimpan karyawan: ${error.message}`);
             }
             return;
         }
@@ -401,7 +401,7 @@ async function resetAdminFace() {
         .eq("id", empId);
 
     if (error) {
-        alert(`Gagal menghapus data wajah: ${error.message}`);
+        showToast(`Gagal menghapus data wajah: ${error.message}`);
         return;
     }
 
@@ -715,7 +715,7 @@ async function saveManualAttendance(event) {
             const employeeId = Number(document.getElementById("manualAttEmployee").value);
             const attendanceDate = document.getElementById("manualAttDate").value;
             if (!employeeId || !attendanceDate) {
-                alert("Pilih karyawan dan tanggal terlebih dahulu.");
+                showToast("Pilih karyawan dan tanggal terlebih dahulu.");
                 return;
             }
             const { error } = await supabaseClient
@@ -738,7 +738,7 @@ async function saveManualAttendance(event) {
         await loadAttendanceRecap();
     } catch (err) {
         console.error("saveManualAttendance error:", err);
-        alert(`Gagal menyimpan data: ${err.message || err}`);
+        showToast(`Gagal menyimpan data: ${err.message || err}`);
     } finally {
         btn.disabled = false;
     }
@@ -755,7 +755,7 @@ async function deleteManualAttendance() {
         .eq("id", Number(existingId));
 
     if (error) {
-        alert(`Gagal menghapus data: ${error.message}`);
+        showToast(`Gagal menghapus data: ${error.message}`);
         return;
     }
 
@@ -767,7 +767,7 @@ async function deleteManualAttendance() {
 function exportSummaryCsv() {
     const summary = buildEmployeeSummaryRows();
     if (summary.length === 0) {
-        alert("Tidak ada data ringkasan untuk diexport.");
+        showToast("Tidak ada data ringkasan untuk diexport.");
         return;
     }
     const header = ["Kode", "Nama", "Hadir", "Telat", "Izin", "Alpha", "Auto Checkout", "Total Jam Kerja"];
@@ -840,7 +840,7 @@ async function viewAttendancePhotos(rowId) {
 
 function exportRecapCsv() {
     if (adminRecapRows.length === 0) {
-        alert("Tidak ada data untuk diexport.");
+        showToast("Tidak ada data untuk diexport.");
         return;
     }
 
@@ -901,7 +901,7 @@ async function loadAttendanceSettings() {
 
 function fillCurrentGpsToSettings() {
     if (!navigator.geolocation) {
-        alert("Browser tidak mendukung GPS.");
+        showToast("Browser tidak mendukung GPS.");
         return;
     }
 
@@ -913,11 +913,11 @@ function fillCurrentGpsToSettings() {
             document.getElementById("setOfficeLat").value = pos.coords.latitude.toFixed(6);
             document.getElementById("setOfficeLng").value = pos.coords.longitude.toFixed(6);
             btn.disabled = false;
-            alert(`Koordinat berhasil diambil (akurasi ±${Math.round(pos.coords.accuracy)} m). Jangan lupa klik Simpan Pengaturan.`);
+            showToast(`Koordinat berhasil diambil (akurasi ±${Math.round(pos.coords.accuracy)} m). Jangan lupa klik Simpan Pengaturan.`);
         },
         (err) => {
             btn.disabled = false;
-            alert(`Gagal membaca lokasi GPS: ${err.message}`);
+            showToast(`Gagal membaca lokasi GPS: ${err.message}`);
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );

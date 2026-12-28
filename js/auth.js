@@ -35,7 +35,7 @@ function showLoginError(message) {
 
     if (!box) {
 
-        alert(message);
+        showToast(message);
 
         return;
     }

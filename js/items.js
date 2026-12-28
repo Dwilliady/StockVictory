@@ -18,7 +18,7 @@ async function initItems() {
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengambil data Item: " +
             error.message
         );
@@ -342,7 +342,7 @@ async function saveItem() {
 
     if (!code) {
 
-        alert(
+        showToast(
             "Kode Item wajib diisi."
         );
 
@@ -353,7 +353,7 @@ async function saveItem() {
 
     if (!name) {
 
-        alert(
+        showToast(
             "Nama Item wajib diisi."
         );
 
@@ -424,14 +424,14 @@ async function saveItem() {
                 error.code === "23505"
             ) {
 
-                alert(
+                showToast(
                     "Kode atau Nama Item sudah digunakan."
                 );
 
             }
             else {
 
-                alert(
+                showToast(
                     "Gagal menyimpan Item: " +
                     error.message
                 );
@@ -467,7 +467,7 @@ async function saveItem() {
         await loadItems();
 
 
-        alert(
+        showToast(
             id
             ? "Item berhasil diperbarui."
             : "Item berhasil ditambahkan."
@@ -480,7 +480,7 @@ async function saveItem() {
 
         console.error(error);
 
-        alert(
+        showToast(
             "Terjadi kesalahan: " +
             error.message
         );
@@ -532,7 +532,7 @@ async function toggleItemStatus(
         );
 
 
-        alert(
+        showToast(
             "Gagal mengubah status: " +
             error.message
         );

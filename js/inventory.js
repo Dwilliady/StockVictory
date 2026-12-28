@@ -16,7 +16,7 @@ async function initInventory() {
 
         console.error("Inventory error:", error);
 
-        alert(
+        showToast(
             "Gagal mengambil data inventory: " +
             error.message
         );
@@ -529,7 +529,7 @@ async function loadStockColors() {
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengambil data warna: " +
             error.message
         );
@@ -601,7 +601,7 @@ async function saveAddStock() {
 
     if (!itemId) {
 
-        alert("Silakan pilih Item.");
+        showToast("Silakan pilih Item.");
 
         return;
 
@@ -610,7 +610,7 @@ async function saveAddStock() {
 
     if (!colorId) {
 
-        alert("Silakan pilih Warna.");
+        showToast("Silakan pilih Warna.");
 
         return;
 
@@ -619,7 +619,7 @@ async function saveAddStock() {
 
     if (!qty || Number(qty) <= 0) {
 
-        alert(
+        showToast(
             "Jumlah stock harus lebih dari 0."
         );
 
@@ -653,7 +653,7 @@ async function saveAddStock() {
                 error
             );
 
-            alert(
+            showToast(
                 "Gagal menambahkan stock: " +
                 error.message
             );
@@ -685,7 +685,7 @@ async function saveAddStock() {
         await loadInventory();
 
 
-        alert(
+        showToast(
             "Stock berhasil ditambahkan."
         );
 
@@ -697,7 +697,7 @@ async function saveAddStock() {
 
         console.error(error);
 
-        alert(
+        showToast(
             "Terjadi kesalahan: " +
             error.message
         );

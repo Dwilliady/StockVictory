@@ -24,7 +24,7 @@ async function initPrices() {
             error
         );
 
-        alert(
+        showToast(
             "Gagal mengambil data harga: " +
             error.message
         );
@@ -551,7 +551,7 @@ async function savePrice() {
 
     if (!itemId) {
 
-        alert(
+        showToast(
             "Silakan pilih Item."
         );
 
@@ -565,7 +565,7 @@ async function savePrice() {
         Number(price) < 0
     ) {
 
-        alert(
+        showToast(
             "Harga harus diisi."
         );
 
@@ -576,7 +576,7 @@ async function savePrice() {
 
     if (!effectiveFrom) {
 
-        alert(
+        showToast(
             "Tanggal berlaku harus diisi."
         );
 
@@ -612,7 +612,7 @@ async function savePrice() {
             );
 
 
-            alert(
+            showToast(
                 "Gagal menyimpan harga: " +
                 error.message
             );
@@ -623,7 +623,7 @@ async function savePrice() {
         }
 
 
-        alert(
+        showToast(
             "Harga berhasil disimpan."
         );
 
@@ -640,7 +640,7 @@ async function savePrice() {
         );
 
 
-        alert(
+        showToast(
             "Terjadi kesalahan: " +
             error.message
         );
