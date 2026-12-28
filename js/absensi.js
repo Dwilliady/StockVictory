@@ -14,6 +14,7 @@ let kioskSubmitting = false;
 let kioskChallengeSteps = [];
 let kioskChallengeIndex = 0;
 let kioskClockInterval = null;
+let kioskStableFrames = 0;
 
 function kioskEscapeHtml(value) {
     return String(value ?? "")
@@ -306,8 +307,7 @@ async function startAutoVerification() {
     }
 
     kioskRunning = true;
-    kioskChallengeSteps = buildRandomLivenessChallenges();
-    kioskChallengeIndex = 0;
+    kioskStableFrames = 0;
     updateActionButtons();
 
     const modelText = document.getElementById("modelStatusText");
@@ -340,9 +340,8 @@ async function startAutoVerification() {
         if (placeholder) placeholder.classList.add("d-none");
         if (modelText) modelText.textContent = "";
 
-        const firstInstr = getChallengeInstruction(kioskChallengeSteps[0]);
-        updateLivenessProgress(10, `Langkah 1/${kioskChallengeSteps.length}: ${firstInstr}`);
-        setOverlayBanner(firstInstr);
+        updateLivenessProgress(20, "Mendeteksi wajah...");
+        setOverlayBanner("Hadap lurus ke kamera...");
 
         runVerificationLoop();
     } catch (err) {
@@ -351,6 +350,60 @@ async function startAutoVerification() {
         if (modelText) modelText.textContent = "";
         showKioskAlert(`Tidak dapat memulai verifikasi wajah: ${err.message || err}`);
     }
+
+    // showKioskAlert("");
+    // const geoCheck = isGeoValid();
+    // if (!geoCheck.ok) {
+    //     showKioskAlert(geoCheck.reason, "warning");
+    //     return;
+    // }
+
+    // kioskRunning = true;
+    // kioskChallengeSteps = buildRandomLivenessChallenges();
+    // kioskChallengeIndex = 0;
+    // updateActionButtons();
+
+    // const modelText = document.getElementById("modelStatusText");
+    // const btnCancel = document.getElementById("btnCancelCamera");
+    // if (btnCancel) btnCancel.classList.remove("d-none");
+
+    // try {
+    //     await loadFaceModels((status) => {
+    //         if (modelText) modelText.textContent = status;
+    //     });
+
+    //     kioskStream = await navigator.mediaDevices.getUserMedia({
+    //         video: {
+    //             facingMode: "user",
+    //             width: { ideal: 640 },
+    //             height: { ideal: 480 }
+    //         },
+    //         audio: false
+    //     });
+
+    //     const video = document.getElementById("kioskVideo");
+    //     const oval = document.getElementById("faceGuideOval");
+    //     const placeholder = document.getElementById("cameraPlaceholder");
+
+    //     video.srcObject = kioskStream;
+    //     await video.play();
+
+    //     video.classList.remove("d-none");
+    //     if (oval) oval.classList.remove("d-none");
+    //     if (placeholder) placeholder.classList.add("d-none");
+    //     if (modelText) modelText.textContent = "";
+
+    //     const firstInstr = getChallengeInstruction(kioskChallengeSteps[0]);
+    //     updateLivenessProgress(10, `Langkah 1/${kioskChallengeSteps.length}: ${firstInstr}`);
+    //     setOverlayBanner(firstInstr);
+
+    //     runVerificationLoop();
+    // } catch (err) {
+    //     console.error("startAutoVerification error:", err);
+    //     stopKioskCamera();
+    //     if (modelText) modelText.textContent = "";
+    //     showKioskAlert(`Tidak dapat memulai verifikasi wajah: ${err.message || err}`);
+    // }
 }
 
 async function runVerificationLoop() {
@@ -359,20 +412,26 @@ async function runVerificationLoop() {
     const video = document.getElementById("kioskVideo");
     const oval = document.getElementById("faceGuideOval");
     if (!video || video.readyState < 2) {
-        kioskLoopTimer = setTimeout(runVerificationLoop, 180);
+        kioskLoopTimer = setTimeout(runVerificationLoop, 150);
         return;
     }
 
     try {
-        const detection = await detectSingleFaceWithDescriptor(video, 224);
+        // Deteksi ringan dulu (tanpa descriptor) biar ngebut di Tab A9
+        const quickFace = await faceapi.detectSingleFace(
+            video,
+            getTinyDetectorOptions(224, 0.5)
+        );
 
-        if (!detection) {
+        if (!quickFace) {
+            kioskStableFrames = 0;
             if (oval) {
                 oval.classList.remove("ok");
                 oval.classList.add("warn");
             }
+            updateLivenessProgress(20, "Mendeteksi wajah...");
             setOverlayBanner("Posisikan wajah di dalam lingkaran");
-            kioskLoopTimer = setTimeout(runVerificationLoop, 180);
+            kioskLoopTimer = setTimeout(runVerificationLoop, 150);
             return;
         }
 
@@ -381,42 +440,96 @@ async function runVerificationLoop() {
             oval.classList.add("ok");
         }
 
-        const step = kioskChallengeSteps[kioskChallengeIndex];
-        const yaw = getHeadYawRatio(detection.landmarks);
+        kioskStableFrames += 1;
 
-        if (step === "TURN_LEFT" && yaw > 0.055) {
-            kioskChallengeIndex += 1;
-        } else if (step === "TURN_RIGHT" && yaw < -0.055) {
-            kioskChallengeIndex += 1;
-        } else if (step === "CENTER" && Math.abs(yaw) < 0.04) {
-            kioskChallengeIndex += 1;
-        }
-
-        if (kioskChallengeIndex < kioskChallengeSteps.length) {
-            const pct = Math.round(15 + (kioskChallengeIndex / kioskChallengeSteps.length) * 65);
-            const nextStep = kioskChallengeSteps[kioskChallengeIndex];
-            const instr = getChallengeInstruction(nextStep);
-            updateLivenessProgress(
-                pct,
-                `Langkah ${kioskChallengeIndex + 1}/${kioskChallengeSteps.length}: ${instr}`
-            );
-            setOverlayBanner(instr);
-            kioskLoopTimer = setTimeout(runVerificationLoop, 120);
+        // Tunggu 2 frame stabil (~0,3-0,5 detik) biar foto nggak blur
+        if (kioskStableFrames < 2) {
+            updateLivenessProgress(55, "Wajah terdeteksi, tahan sebentar...");
+            setOverlayBanner("Tahan posisi lurus sebentar...");
+            kioskLoopTimer = setTimeout(runVerificationLoop, 150);
             return;
         }
 
-        updateLivenessProgress(90, "Mengenali wajah di server...");
-        setOverlayBanner("Tahan posisi lurus sebentar...");
+        updateLivenessProgress(85, "Mengenali wajah di server...");
+        setOverlayBanner("Memproses absensi...");
 
-        // Ambil descriptor lebih tajam (inputSize 320) saat wajah sudah hadap lurus
+        // Hitung descriptor tajam (inputSize 320) cukup 1x saat submit
         const sharpDetection = await detectSingleFaceWithDescriptor(video, 320);
-        const finalDescriptor = Array.from((sharpDetection || detection).descriptor);
+        if (!sharpDetection) {
+            kioskStableFrames = 1;
+            kioskLoopTimer = setTimeout(runVerificationLoop, 150);
+            return;
+        }
 
-        await submitAutoAttendance(video, finalDescriptor);
+        await submitAutoAttendance(video, Array.from(sharpDetection.descriptor));
     } catch (err) {
         console.error("Verification loop error:", err);
-        kioskLoopTimer = setTimeout(runVerificationLoop, 260);
+        kioskLoopTimer = setTimeout(runVerificationLoop, 220);
     }
+
+    // if (!kioskRunning || kioskSubmitting) return;
+
+    // const video = document.getElementById("kioskVideo");
+    // const oval = document.getElementById("faceGuideOval");
+    // if (!video || video.readyState < 2) {
+    //     kioskLoopTimer = setTimeout(runVerificationLoop, 180);
+    //     return;
+    // }
+
+    // try {
+    //     const detection = await detectSingleFaceWithDescriptor(video, 224);
+
+    //     if (!detection) {
+    //         if (oval) {
+    //             oval.classList.remove("ok");
+    //             oval.classList.add("warn");
+    //         }
+    //         setOverlayBanner("Posisikan wajah di dalam lingkaran");
+    //         kioskLoopTimer = setTimeout(runVerificationLoop, 180);
+    //         return;
+    //     }
+
+    //     if (oval) {
+    //         oval.classList.remove("warn");
+    //         oval.classList.add("ok");
+    //     }
+
+    //     const step = kioskChallengeSteps[kioskChallengeIndex];
+    //     const yaw = getHeadYawRatio(detection.landmarks);
+
+    //     if (step === "TURN_LEFT" && yaw > 0.055) {
+    //         kioskChallengeIndex += 1;
+    //     } else if (step === "TURN_RIGHT" && yaw < -0.055) {
+    //         kioskChallengeIndex += 1;
+    //     } else if (step === "CENTER" && Math.abs(yaw) < 0.04) {
+    //         kioskChallengeIndex += 1;
+    //     }
+
+    //     if (kioskChallengeIndex < kioskChallengeSteps.length) {
+    //         const pct = Math.round(15 + (kioskChallengeIndex / kioskChallengeSteps.length) * 65);
+    //         const nextStep = kioskChallengeSteps[kioskChallengeIndex];
+    //         const instr = getChallengeInstruction(nextStep);
+    //         updateLivenessProgress(
+    //             pct,
+    //             `Langkah ${kioskChallengeIndex + 1}/${kioskChallengeSteps.length}: ${instr}`
+    //         );
+    //         setOverlayBanner(instr);
+    //         kioskLoopTimer = setTimeout(runVerificationLoop, 120);
+    //         return;
+    //     }
+
+    //     updateLivenessProgress(90, "Mengenali wajah di server...");
+    //     setOverlayBanner("Tahan posisi lurus sebentar...");
+
+    //     // Ambil descriptor lebih tajam (inputSize 320) saat wajah sudah hadap lurus
+    //     const sharpDetection = await detectSingleFaceWithDescriptor(video, 320);
+    //     const finalDescriptor = Array.from((sharpDetection || detection).descriptor);
+
+    //     await submitAutoAttendance(video, finalDescriptor);
+    // } catch (err) {
+    //     console.error("Verification loop error:", err);
+    //     kioskLoopTimer = setTimeout(runVerificationLoop, 260);
+    // }
 }
 
 async function submitAutoAttendance(videoEl, descriptorArray) {
