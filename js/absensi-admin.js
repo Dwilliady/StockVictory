@@ -442,6 +442,7 @@ async function loadAttendanceRecap() {
             clock_out_face_distance,
             clock_out_photo_path,
             status,
+            notes,
             employees (
                 employee_code,
                 full_name
@@ -495,10 +496,16 @@ function renderAttendanceRecap() {
                 ? `<div class="fw-semibold">${formatAdminTimeWib(row.clock_in_at)}</div>
                    <small class="text-muted">${Math.round(row.clock_in_distance_m || 0)} m</small>`
                 : "-";
+            
+            const isAutoOut = Boolean(
+                row.notes && row.notes.toLowerCase().includes("auto checkout")
+            );
 
             const outInfo = row.clock_out_at
                 ? `<div class="fw-semibold">${formatAdminTimeWib(row.clock_out_at)}</div>
-                   <small class="text-muted">${Math.round(row.clock_out_distance_m || 0)} m</small>`
+                   ${isAutoOut
+                       ? `<span class="badge bg-info-subtle text-info-emphasis" title="${escapeHtml(row.notes)}">Auto</span>`
+                       : `<small class="text-muted">${Math.round(row.clock_out_distance_m || 0)} m</small>`}`
                 : `<span class="text-muted">-</span>`;
 
             const badgeClass = row.status === "TELAT"
@@ -581,7 +588,7 @@ function exportRecapCsv() {
         return;
     }
 
-    const header = ["Tanggal", "Kode", "Nama", "Jam Masuk WIB", "Jarak Masuk (m)", "Jam Pulang WIB", "Jarak Pulang (m)", "Status"];
+    const header = ["Tanggal", "Kode", "Nama", "Jam Masuk WIB", "Jarak Masuk (m)", "Jam Pulang WIB", "Jarak Pulang (m)", "Status", "Keterangan"];
     const csvEscape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
     const lines = [
@@ -594,7 +601,8 @@ function exportRecapCsv() {
             r.clock_in_distance_m != null ? Math.round(r.clock_in_distance_m) : "",
             formatAdminTimeWib(r.clock_out_at),
             r.clock_out_distance_m != null ? Math.round(r.clock_out_distance_m) : "",
-            r.status
+            r.status,
+            r.notes || ""
         ].map(csvEscape).join(","))
     ];
 

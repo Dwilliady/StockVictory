@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Inventory System - Login</title>
+    <title>Victory Solo - Portal</title>
 
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
@@ -24,25 +24,49 @@
     <div class="login-card">
 
         <div class="text-center mb-4">
-
             <div class="mb-3">
-                 <img
+                <img
                     src="images/logo.png"
                     alt="Victory Solo"
                     class="company-logo2">
             </div>
         </div>
 
-        <form id="loginForm">
+        <!-- MENU AWAL: 2 TOMBOL -->
+        <div id="portalMenu" class="d-grid gap-3">
+            <button
+                type="button"
+                id="showLoginFormButton"
+                class="btn btn-primary btn-lg">
+                <i class="bi bi-box-arrow-in-right me-2"></i>
+                Login
+            </button>
+
+            <a
+                href="absensi.html"
+                id="absensiShortcutButton"
+                class="btn btn-outline-success btn-lg">
+                <i class="bi bi-person-check me-2"></i>
+                Absensi Karyawan
+            </a>
+        </div>
+
+        <!-- FORM LOGIN (tersembunyi sampai klik tombol Login) -->
+        <form id="loginForm" class="d-none">
+
+            <button
+                type="button"
+                id="backToPortalButton"
+                class="btn btn-link btn-sm text-decoration-none px-0 mb-3">
+                <i class="bi bi-arrow-left me-1"></i>Kembali
+            </button>
 
             <div class="mb-3">
-
-                <label class="form-label">
+                <label for="username" class="form-label">
                     Username
                 </label>
 
                 <div class="input-group">
-
                     <span class="input-group-text">
                         <i class="bi bi-person"></i>
                     </span>
@@ -54,19 +78,15 @@
                         placeholder="Username atau email"
                         autocomplete="username"
                         required>
-
                 </div>
-
             </div>
 
             <div class="mb-3">
-
-                <label class="form-label">
+                <label for="password" class="form-label">
                     Password
                 </label>
 
                 <div class="input-group">
-
                     <span class="input-group-text">
                         <i class="bi bi-lock"></i>
                     </span>
@@ -78,9 +98,7 @@
                         placeholder="Password"
                         autocomplete="current-password"
                         required>
-
                 </div>
-
             </div>
 
             <div
@@ -95,12 +113,9 @@
                 class="alert alert-warning d-none"
                 role="status"
                 aria-live="polite">
-
                 <i class="bi bi-clock-history me-2"></i>
-
                 Sesi login Anda sudah berakhir (batas 1 hari).
                 Silakan login kembali.
-
             </div>
 
             <button
@@ -128,20 +143,6 @@
 
         </form>
 
-        <div class="d-flex align-items-center my-3">
-            <hr class="flex-grow-1 my-0">
-            <span class="px-2 text-muted small">atau</span>
-            <hr class="flex-grow-1 my-0">
-        </div>
-
-        <a
-            href="absensi.html"
-            id="absensiShortcutButton"
-            class="btn btn-outline-success w-100">
-            <i class="bi bi-person-check me-2"></i>
-            Absensi Karyawan
-        </a>
-
     </div>
 
 </div>
@@ -150,6 +151,36 @@
 <script src="js/api.js"></script>
 <script src="js/session.js"></script>
 <script src="js/auth.js"></script>
+
+<script>
+    (function () {
+        const portalMenu = document.getElementById("portalMenu");
+        const loginForm = document.getElementById("loginForm");
+        const showLoginBtn = document.getElementById("showLoginFormButton");
+        const backBtn = document.getElementById("backToPortalButton");
+        const usernameInput = document.getElementById("username");
+
+        function openLogin() {
+            portalMenu.classList.add("d-none");
+            loginForm.classList.remove("d-none");
+            usernameInput?.focus();
+        }
+
+        function openMenu() {
+            loginForm.classList.add("d-none");
+            portalMenu.classList.remove("d-none");
+        }
+
+        showLoginBtn?.addEventListener("click", openLogin);
+        backBtn?.addEventListener("click", openMenu);
+
+        // Jika diarahkan karena sesi habis, langsung tampilkan form login
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("reason") === "expired") {
+            openLogin();
+        }
+    })();
+</script>
 
 </body>
 </html>
