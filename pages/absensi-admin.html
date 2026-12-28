@@ -1,0 +1,319 @@
+<div class="container-fluid px-0">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="mb-0 fw-bold">
+                <i class="bi bi-person-check me-2 text-primary"></i>Absensi Karyawan
+            </h4>
+            <small class="text-muted">Kelola karyawan, upload foto wajah, rekap kehadiran, dan pengaturan lokasi kantor</small>
+        </div>
+        <a href="absensi.html" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Buka Halaman Absensi
+        </a>
+    </div>
+
+    <div id="absensiAdminAlert" class="alert alert-danger d-none" role="alert"></div>
+
+    <!-- Tabs -->
+    <ul class="nav nav-tabs mb-3" id="absensiAdminTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button
+                class="nav-link active"
+                id="tab-emp-btn"
+                data-bs-toggle="tab"
+                data-bs-target="#tab-employees"
+                type="button"
+                role="tab">
+                <i class="bi bi-people me-1"></i>Karyawan &amp; Foto Wajah
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button
+                class="nav-link"
+                id="tab-recap-btn"
+                data-bs-toggle="tab"
+                data-bs-target="#tab-recap"
+                type="button"
+                role="tab">
+                <i class="bi bi-calendar-check me-1"></i>Rekap Absensi
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button
+                class="nav-link"
+                id="tab-settings-btn"
+                data-bs-toggle="tab"
+                data-bs-target="#tab-settings"
+                type="button"
+                role="tab">
+                <i class="bi bi-geo-alt me-1"></i>Pengaturan Kantor
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+
+        <!-- TAB 1: KARYAWAN & WAJAH -->
+        <div class="tab-pane fade show active" id="tab-employees" role="tabpanel">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span class="fw-semibold">Daftar Karyawan</span>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnAddEmployee">
+                        <i class="bi bi-plus-lg me-1"></i>Tambah Karyawan
+                    </button>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Kode</th>
+                                    <th>Nama</th>
+                                    <th>Jabatan</th>
+                                    <th>Wajah</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="employeeTableBody">
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">Memuat data...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: REKAP ABSENSI -->
+        <div class="tab-pane fade" id="tab-recap" role="tabpanel">
+            <div class="card shadow-sm border-0 mb-3">
+                <div class="card-body">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-3 col-6">
+                            <label for="recapDateFrom" class="form-label small fw-semibold mb-1">Dari Tanggal</label>
+                            <input type="date" id="recapDateFrom" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label for="recapDateTo" class="form-label small fw-semibold mb-1">Sampai Tanggal</label>
+                            <input type="date" id="recapDateTo" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <label for="recapEmployeeFilter" class="form-label small fw-semibold mb-1">Karyawan</label>
+                            <select id="recapEmployeeFilter" class="form-select form-select-sm">
+                                <option value="">Semua Karyawan</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 col-6 d-flex gap-2">
+                            <button type="button" id="btnFilterRecap" class="btn btn-primary btn-sm w-100">
+                                <i class="bi bi-search me-1"></i>Tampilkan
+                            </button>
+                            <button type="button" id="btnExportRecapCsv" class="btn btn-outline-success btn-sm">
+                                <i class="bi bi-download"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-md-4 col-4">
+                    <div class="card border-0 shadow-sm text-center py-2">
+                        <small class="text-muted">Hadir Tepat</small>
+                        <div id="recapCountHadir" class="fs-4 fw-bold text-success">0</div>
+                    </div>
+                </div>
+                <div class="col-md-4 col-4">
+                    <div class="card border-0 shadow-sm text-center py-2">
+                        <small class="text-muted">Telat</small>
+                        <div id="recapCountTelat" class="fs-4 fw-bold text-warning">0</div>
+                    </div>
+                </div>
+                <div class="col-md-4 col-4">
+                    <div class="card border-0 shadow-sm text-center py-2">
+                        <small class="text-muted">Total Baris</small>
+                        <div id="recapCountTotal" class="fs-4 fw-bold text-primary">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Tanggal</th>
+                                    <th>Karyawan</th>
+                                    <th>Masuk</th>
+                                    <th>Pulang</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Bukti</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recapTableBody">
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">Pilih tanggal lalu klik Tampilkan.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: PENGATURAN KANTOR -->
+        <div class="tab-pane fade" id="tab-settings" role="tabpanel">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <form id="attendanceSettingsForm">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="setOfficeName" class="form-label fw-semibold">Nama Kantor</label>
+                                <input type="text" id="setOfficeName" class="form-control" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="setRadiusMeters" class="form-label fw-semibold">Radius Kantor (meter)</label>
+                                <input type="number" id="setRadiusMeters" class="form-control" min="10" max="5000" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="setMaxAccuracy" class="form-label fw-semibold">Maks. Akurasi GPS (m)</label>
+                                <input type="number" id="setMaxAccuracy" class="form-control" min="20" max="1000" required>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="setOfficeLat" class="form-label fw-semibold">Latitude Kantor</label>
+                                <input type="number" id="setOfficeLat" class="form-control" step="any" placeholder="-7.566620" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="setOfficeLng" class="form-label fw-semibold">Longitude Kantor</label>
+                                <input type="number" id="setOfficeLng" class="form-control" step="any" placeholder="110.816616" required>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <button type="button" id="btnUseCurrentLocation" class="btn btn-outline-primary w-100">
+                                    <i class="bi bi-crosshair me-1"></i>Ambil Lokasi Saya Saat Ini
+                                </button>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label for="setWorkStart" class="form-label fw-semibold">Jam Masuk</label>
+                                <input type="time" id="setWorkStart" class="form-control" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="setLateTolerance" class="form-label fw-semibold">Toleransi Telat (menit)</label>
+                                <input type="number" id="setLateTolerance" class="form-control" min="0" max="180" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="setWorkEnd" class="form-label fw-semibold">Jam Pulang</label>
+                                <input type="time" id="setWorkEnd" class="form-control" required>
+                            </div>
+                            <div class="col-md-3">
+                                <label for="setFaceThreshold" class="form-label fw-semibold">Batas Kemiripan Wajah</label>
+                                <input type="number" id="setFaceThreshold" class="form-control" step="0.01" min="0.30" max="0.80" required>
+                                <small class="text-muted">0.50 ketat, 0.55 seimbang, 0.60 longgar</small>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 d-flex justify-content-end">
+                            <button type="submit" id="btnSaveSettings" class="btn btn-primary">
+                                <i class="bi bi-save me-1"></i>Simpan Pengaturan
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal Tambah/Edit Karyawan -->
+<div class="modal fade" id="employeeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="employeeForm">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="employeeModalTitle">Tambah Karyawan</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="empId">
+                    <div class="mb-3">
+                        <label for="empCode" class="form-label">Kode Karyawan</label>
+                        <input type="text" id="empCode" class="form-control" placeholder="mis. KRY001" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="empFullName" class="form-label">Nama Lengkap</label>
+                        <input type="text" id="empFullName" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="empPosition" class="form-label">Jabatan (opsional)</label>
+                        <input type="text" id="empPosition" class="form-control" placeholder="mis. Kasir, Gudang">
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="empIsActive" checked>
+                        <label class="form-check-label" for="empIsActive">Aktif</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" id="btnSaveEmployee" class="btn btn-primary">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Upload Foto Wajah Karyawan -->
+<div class="modal fade" id="faceUploadModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Upload Foto Wajah</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="faceEmpId">
+                <div class="mb-2 fw-semibold" id="faceEmpNameLabel">-</div>
+
+                <div class="mb-3">
+                    <label for="facePhotoFile" class="form-label">Pilih Foto Wajah (.jpg / .png / .webp)</label>
+                    <input type="file" id="facePhotoFile" class="form-control" accept="image/jpeg,image/png,image/webp">
+                    <small class="text-muted">Gunakan foto 1 wajah jelas menghadap depan dengan cahaya terang.</small>
+                </div>
+
+                <div class="text-center mb-3 bg-light rounded p-2" style="min-height: 200px; display: flex; align-items: center; justify-content: center;">
+                    <img id="facePreviewImg" alt="Preview Wajah" class="img-fluid rounded d-none" style="max-height: 260px;">
+                    <div id="facePreviewEmpty" class="text-muted small">
+                        <i class="bi bi-person-bounding-box fs-1 d-block mb-1"></i>
+                        Belum ada foto dipilih
+                    </div>
+                </div>
+
+                <div id="faceDetectStatus" class="alert alert-secondary py-2 small mb-0 d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-danger me-auto d-none" id="btnResetFace">
+                    Hapus Data Wajah
+                </button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-primary" id="btnSaveFace" disabled>
+                    <i class="bi bi-check-lg me-1"></i>Simpan Wajah
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Lihat Bukti Foto Absensi -->
+<div class="modal fade" id="attendancePhotoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="attendancePhotoModalTitle">Bukti Foto Absensi</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body" id="attendancePhotoModalBody"></div>
+        </div>
+    </div>
+</div>

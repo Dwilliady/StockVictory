@@ -9,7 +9,8 @@ const permissions = {
         "colors",
         "prices",
         "customers",
-        "reports"
+        "reports",
+        "absensi-admin"
     ],
 
     kasir: [
@@ -90,6 +91,16 @@ const menuConfig = [
         id: "reports",
         title: "Laporan",
         icon: "bi-bar-chart"
+    },
+
+    {
+        section: "ABSENSI"
+    },
+
+    {
+        id: "absensi-admin",
+        title: "Absensi Karyawan",
+        icon: "bi-person-check"
     }
 
 ];
@@ -1025,6 +1036,20 @@ function initializePage(page) {
             ) {
 
                 return initReports();
+
+            }
+
+            break;
+
+
+        case "absensi-admin":
+
+            if (
+                typeof initAbsensiAdmin ===
+                "function"
+            ) {
+
+                return initAbsensiAdmin();
 
             }
 
