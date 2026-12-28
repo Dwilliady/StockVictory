@@ -1,22 +1,18 @@
 /* =====================================================
-   KIOSK ABSENSI KARYAWAN (TANPA LOGIN)
-   Geo-Lock + Active Liveness (Kedip & Tengok) +
-   Face Recognition via Supabase RPC
+   KIOSK ABSENSI KARYAWAN — AUTO DETECT (TANPA LOGIN)
+   Tanpa pilih nama & tanpa pilih Masuk/Pulang.
+   Geo-Lock + Active Liveness (Tengok Kiri/Kanan + Lurus)
+   + 1:N Face Recognition via Supabase RPC
 ===================================================== */
 
 let kioskSettings = null;
-let kioskEmployees = [];
 let kioskGeo = null;
 let kioskStream = null;
 let kioskLoopTimer = null;
 let kioskRunning = false;
 let kioskSubmitting = false;
-let kioskActionType = null; // "IN" | "OUT"
 let kioskChallengeSteps = [];
 let kioskChallengeIndex = 0;
-let kioskBlinkState = "open"; // "open" -> "closed" -> "open"
-let kioskEarSamples = [];
-let kioskBaselineEar = null;
 let kioskClockInterval = null;
 
 function kioskEscapeHtml(value) {
@@ -38,19 +34,6 @@ function showKioskAlert(message, type = "danger") {
     }
     el.className = `alert alert-${type}`;
     el.textContent = message;
-}
-
-function formatWibTime(isoString) {
-    if (!isoString) return "-";
-    const d = new Date(isoString);
-    if (Number.isNaN(d.getTime())) return "-";
-    return d.toLocaleTimeString("id-ID", {
-        timeZone: "Asia/Jakarta",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false
-    });
 }
 
 function startKioskClock() {
@@ -87,118 +70,23 @@ function startKioskClock() {
 
 async function loadKioskInit() {
     showKioskAlert("");
-    const select = document.getElementById("employeeSelect");
-    if (select) {
-        select.innerHTML = `<option value="">-- Memuat daftar karyawan --</option>`;
-    }
-
     const { data, error } = await supabaseClient.rpc("get_attendance_kiosk_init");
 
     if (error) {
         console.error("get_attendance_kiosk_init error:", error);
-        const msg = String(error.message || "");
-        if (error.code === "PGRST202" || error.code === "42883" || msg.includes("get_attendance_kiosk_init")) {
-            showKioskAlert(
-                "Fungsi absensi belum aktif di Supabase. Jalankan file supabase/attendance.sql di SQL Editor terlebih dahulu."
-            );
-        } else {
-            showKioskAlert(`Gagal memuat data absensi: ${msg}`);
-        }
+        showKioskAlert(`Gagal memuat pengaturan absensi: ${error.message || error}`);
         kioskSettings = null;
-        kioskEmployees = [];
         updateActionButtons();
         return;
     }
 
     kioskSettings = data?.settings || null;
-    kioskEmployees = Array.isArray(data?.employees) ? data.employees : [];
-
     const officeEl = document.getElementById("officeNameLabel");
     if (officeEl) {
         officeEl.textContent = kioskSettings?.office_name || "Victory Solo";
     }
 
-    renderEmployeeOptions();
     renderGeoStatus();
-    updateActionButtons();
-}
-
-function renderEmployeeOptions() {
-    const select = document.getElementById("employeeSelect");
-    if (!select) return;
-
-    const prevValue = select.value;
-
-    if (kioskEmployees.length === 0) {
-        select.innerHTML = `<option value="">-- Belum ada karyawan aktif --</option>`;
-        return;
-    }
-
-    const options = [`<option value="">-- Pilih nama karyawan --</option>`];
-
-    kioskEmployees.forEach((emp) => {
-        let tag = "";
-        if (!emp.has_face) {
-            tag = " [Wajah belum terdaftar]";
-        } else if (emp.clock_in_at && emp.clock_out_at) {
-            tag = " [Selesai]";
-        } else if (emp.clock_in_at) {
-            tag = " [Sudah Masuk]";
-        }
-
-        options.push(
-            `<option value="${kioskEscapeHtml(emp.id)}">${kioskEscapeHtml(emp.employee_code)} - ${kioskEscapeHtml(emp.full_name)}${tag}</option>`
-        );
-    });
-
-    select.innerHTML = options.join("");
-    if (prevValue && kioskEmployees.some((e) => String(e.id) === String(prevValue))) {
-        select.value = prevValue;
-    }
-    onEmployeeChange();
-}
-
-function getSelectedEmployee() {
-    const select = document.getElementById("employeeSelect");
-    const id = select ? select.value : "";
-    if (!id) return null;
-    return kioskEmployees.find((e) => String(e.id) === String(id)) || null;
-}
-
-function onEmployeeChange() {
-    const info = document.getElementById("employeeTodayInfo");
-    const emp = getSelectedEmployee();
-
-    if (!info) return;
-
-    if (!emp) {
-        info.classList.add("d-none");
-        info.innerHTML = "";
-        updateActionButtons();
-        return;
-    }
-
-    const parts = [];
-    if (emp.position) {
-        parts.push(`<span><strong>Jabatan:</strong> ${kioskEscapeHtml(emp.position)}</span>`);
-    }
-
-    if (!emp.has_face) {
-        parts.push(`<span class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Wajah belum didaftarkan oleh admin.</span>`);
-    } else if (emp.clock_in_at && emp.clock_out_at) {
-        parts.push(
-            `<span class="text-success"><i class="bi bi-check2-all me-1"></i>Masuk ${formatWibTime(emp.clock_in_at)} | Pulang ${formatWibTime(emp.clock_out_at)} (${kioskEscapeHtml(emp.status || "HADIR")})</span>`
-        );
-    } else if (emp.clock_in_at) {
-        parts.push(
-            `<span class="text-primary"><i class="bi bi-clock me-1"></i>Sudah masuk jam ${formatWibTime(emp.clock_in_at)} (${kioskEscapeHtml(emp.status || "HADIR")})</span>`
-        );
-    } else {
-        parts.push(`<span class="text-muted">Belum absen masuk hari ini.</span>`);
-    }
-
-    info.innerHTML = parts.join(" &bull; ");
-    info.classList.remove("d-none");
     updateActionButtons();
 }
 
@@ -247,8 +135,8 @@ function requestGeolocation() {
             }
             if (detail) {
                 let reason = "Pastikan izin lokasi diaktifkan di browser.";
-                if (err.code === 1) reason = "Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini lalu klik Cek GPS.";
-                if (err.code === 2) reason = "Sinyal lokasi tidak tersedia. Coba pindah ke dekat jendela/area terbuka.";
+                if (err.code === 1) reason = "Izin lokasi ditolak. Aktifkan izin lokasi lalu klik Cek GPS.";
+                if (err.code === 2) reason = "Sinyal lokasi tidak tersedia. Pindah ke dekat jendela/area terbuka.";
                 if (err.code === 3) reason = "Waktu tunggu GPS habis. Klik Cek GPS untuk mencoba lagi.";
                 detail.textContent = reason;
             }
@@ -310,9 +198,7 @@ function renderGeoStatus() {
         return;
     }
 
-    if (!kioskGeo) {
-        return;
-    }
+    if (!kioskGeo) return;
 
     const check = isGeoValid();
     if (check.ok) {
@@ -328,37 +214,30 @@ function renderGeoStatus() {
 }
 
 function updateActionButtons() {
-    const btnIn = document.getElementById("btnStartClockIn");
-    const btnOut = document.getElementById("btnStartClockOut");
-    if (!btnIn || !btnOut) return;
-
-    const emp = getSelectedEmployee();
+    const btn = document.getElementById("btnStartAutoAttendance");
+    if (!btn) return;
     const geoOk = isGeoValid().ok;
-    const busy = kioskRunning || kioskSubmitting;
-
-    btnIn.disabled = busy || !geoOk || !emp || !emp.has_face || Boolean(emp.clock_in_at);
-    btnOut.disabled =
-        busy || !geoOk || !emp || !emp.has_face || !emp.clock_in_at || Boolean(emp.clock_out_at);
+    btn.disabled = kioskRunning || kioskSubmitting || !geoOk;
 }
 
 /* =====================================================
-   KAMERA, LIVENESS & SUBMIT
+   KAMERA, LIVENESS & AUTO-DETECT SUBMIT
 ===================================================== */
 
 function buildRandomLivenessChallenges() {
     return Math.random() < 0.5
-        ? ["TURN_LEFT", "TURN_RIGHT"]
-        : ["TURN_RIGHT", "TURN_LEFT"];
+        ? ["TURN_LEFT", "TURN_RIGHT", "CENTER"]
+        : ["TURN_RIGHT", "TURN_LEFT", "CENTER"];
 }
 
 function getChallengeInstruction(code) {
     switch (code) {
-        case "BLINK":
-            return "Kedipkan mata Anda 1 kali";
         case "TURN_LEFT":
             return "Tengok kepala ke KIRI sedikit";
         case "TURN_RIGHT":
             return "Tengok kepala ke KANAN sedikit";
+        case "CENTER":
+            return "Sekarang hadap LURUS ke kamera";
         default:
             return "Hadap lurus ke kamera";
     }
@@ -418,30 +297,17 @@ function stopKioskCamera() {
     updateActionButtons();
 }
 
-async function startVerification(type) {
+async function startAutoVerification() {
     showKioskAlert("");
-    const emp = getSelectedEmployee();
-    if (!emp) {
-        showKioskAlert("Pilih nama karyawan terlebih dahulu.", "warning");
-        return;
-    }
-    if (!emp.has_face) {
-        showKioskAlert("Wajah karyawan belum didaftarkan oleh admin.", "warning");
-        return;
-    }
     const geoCheck = isGeoValid();
     if (!geoCheck.ok) {
         showKioskAlert(geoCheck.reason, "warning");
         return;
     }
 
-    kioskActionType = type;
     kioskRunning = true;
     kioskChallengeSteps = buildRandomLivenessChallenges();
     kioskChallengeIndex = 0;
-    kioskBlinkState = "open";
-    kioskEarSamples = [];
-kioskBaselineEar = null;
     updateActionButtons();
 
     const modelText = document.getElementById("modelStatusText");
@@ -474,15 +340,13 @@ kioskBaselineEar = null;
         if (placeholder) placeholder.classList.add("d-none");
         if (modelText) modelText.textContent = "";
 
-        updateLivenessProgress(
-            10,
-            `Langkah 1/${kioskChallengeSteps.length}: ${getChallengeInstruction(kioskChallengeSteps[0])}`
-        );
-        setOverlayBanner(getChallengeInstruction(kioskChallengeSteps[0]));
+        const firstInstr = getChallengeInstruction(kioskChallengeSteps[0]);
+        updateLivenessProgress(10, `Langkah 1/${kioskChallengeSteps.length}: ${firstInstr}`);
+        setOverlayBanner(firstInstr);
 
         runVerificationLoop();
     } catch (err) {
-        console.error("startVerification error:", err);
+        console.error("startAutoVerification error:", err);
         stopKioskCamera();
         if (modelText) modelText.textContent = "";
         showKioskAlert(`Tidak dapat memulai verifikasi wajah: ${err.message || err}`);
@@ -495,7 +359,7 @@ async function runVerificationLoop() {
     const video = document.getElementById("kioskVideo");
     const oval = document.getElementById("faceGuideOval");
     if (!video || video.readyState < 2) {
-        kioskLoopTimer = setTimeout(runVerificationLoop, 200);
+        kioskLoopTimer = setTimeout(runVerificationLoop, 180);
         return;
     }
 
@@ -508,7 +372,7 @@ async function runVerificationLoop() {
                 oval.classList.add("warn");
             }
             setOverlayBanner("Posisikan wajah di dalam lingkaran");
-            kioskLoopTimer = setTimeout(runVerificationLoop, 220);
+            kioskLoopTimer = setTimeout(runVerificationLoop, 180);
             return;
         }
 
@@ -518,44 +382,14 @@ async function runVerificationLoop() {
         }
 
         const step = kioskChallengeSteps[kioskChallengeIndex];
+        const yaw = getHeadYawRatio(detection.landmarks);
 
-        if (step === "BLINK") {
-            const ear = getAverageEAR(detection.landmarks);
-
-            // Kumpulkan 5 frame awal untuk kalibrasi ukuran mata terbuka tiap orang
-            if (kioskBaselineEar === null) {
-                kioskEarSamples.push(ear);
-                setOverlayBanner("Tahan sebentar, kalibrasi mata...");
-                if (kioskEarSamples.length >= 5) {
-                    const sum = kioskEarSamples.reduce((a, b) => a + b, 0);
-                    kioskBaselineEar = sum / kioskEarSamples.length;
-                }
-                kioskLoopTimer = setTimeout(runVerificationLoop, 60);
-                return;
-            }
-
-            const closeThreshold = Math.max(0.18, kioskBaselineEar * 0.80);
-            const openThreshold = kioskBaselineEar * 0.90;
-
-            if (kioskBlinkState === "open" && ear < closeThreshold) {
-                kioskBlinkState = "closed";
-            setOverlayBanner("Bagus! Sekarang buka mata Anda");
-    } else if (kioskBlinkState === "closed" && ear > openThreshold) {
-        kioskBlinkState = "open";
-        kioskChallengeIndex += 1;
-    } else if (kioskBlinkState === "open") {
-        setOverlayBanner("Tutup mata ±1 detik lalu buka");
-    }
-        } else if (step === "TURN_LEFT" || step === "TURN_RIGHT") {
-            const yaw = getHeadYawRatio(detection.landmarks);
-            /* Video di-mirror CSS scaleX(-1):
-               Saat user tengok kiri layar, noseTip bergerak ke kanan frame mentah (yaw > 0.08).
-               Saat user tengok kanan layar, noseTip bergerak ke kiri frame mentah (yaw < -0.08). */
-            if (step === "TURN_LEFT" && yaw > 0.060) {
-                kioskChallengeIndex += 1;
-            } else if (step === "TURN_RIGHT" && yaw < -0.060) {
-                kioskChallengeIndex += 1;
-            }
+        if (step === "TURN_LEFT" && yaw > 0.055) {
+            kioskChallengeIndex += 1;
+        } else if (step === "TURN_RIGHT" && yaw < -0.055) {
+            kioskChallengeIndex += 1;
+        } else if (step === "CENTER" && Math.abs(yaw) < 0.04) {
+            kioskChallengeIndex += 1;
         }
 
         if (kioskChallengeIndex < kioskChallengeSteps.length) {
@@ -567,35 +401,35 @@ async function runVerificationLoop() {
                 `Langkah ${kioskChallengeIndex + 1}/${kioskChallengeSteps.length}: ${instr}`
             );
             setOverlayBanner(instr);
-            const delayMs = kioskChallengeSteps[kioskChallengeIndex] === "BLINK" ? 60 : 140;
-            kioskLoopTimer = setTimeout(runVerificationLoop, delayMs);
+            kioskLoopTimer = setTimeout(runVerificationLoop, 120);
             return;
         }
 
-        // Liveness lulus! Ambil foto selfie & kirim descriptor ke server RPC
-        updateLivenessProgress(90, "Liveness lulus! Memverifikasi wajah di server...");
-        setOverlayBanner("Menyimpan absensi, tahan posisi sebentar...");
+        updateLivenessProgress(90, "Mengenali wajah di server...");
+        setOverlayBanner("Tahan posisi lurus sebentar...");
 
-        await submitVerifiedAttendance(video, Array.from(detection.descriptor));
+        // Ambil descriptor lebih tajam (inputSize 320) saat wajah sudah hadap lurus
+        const sharpDetection = await detectSingleFaceWithDescriptor(video, 320);
+        const finalDescriptor = Array.from((sharpDetection || detection).descriptor);
+
+        await submitAutoAttendance(video, finalDescriptor);
     } catch (err) {
         console.error("Verification loop error:", err);
-        kioskLoopTimer = setTimeout(runVerificationLoop, 300);
+        kioskLoopTimer = setTimeout(runVerificationLoop, 260);
     }
 }
 
-async function submitVerifiedAttendance(videoEl, descriptorArray) {
+async function submitAutoAttendance(videoEl, descriptorArray) {
     if (kioskSubmitting) return;
     kioskSubmitting = true;
 
-    const emp = getSelectedEmployee();
     let photoPath = null;
 
     try {
-        // 1. Kompres & upload foto bukti selfie ke bucket private folder kiosk/*
+        // 1. Kompres & upload foto bukti selfie ke folder kiosk/auto/*
         const blob = await compressMediaToJpegBlob(videoEl, 640, 0.72);
         const todayStr = formatLocalDateISO();
-        const fileName = `${todayStr}/emp_${emp.id}_${kioskActionType}_${Date.now()}.jpg`;
-        photoPath = `kiosk/${fileName}`;
+        photoPath = `kiosk/auto/${todayStr}/scan_${Date.now()}_${Math.floor(Math.random() * 1000)}.jpg`;
 
         const { error: uploadErr } = await supabaseClient.storage
             .from("attendance-photos")
@@ -609,10 +443,8 @@ async function submitVerifiedAttendance(videoEl, descriptorArray) {
             photoPath = null;
         }
 
-        // 2. Kirim ke RPC server untuk validasi geo-lock + kemiripan wajah + simpan
-        const { data, error } = await supabaseClient.rpc("submit_kiosk_attendance", {
-            p_employee_id: Number(emp.id),
-            p_type: kioskActionType,
+        // 2. Cocokkan wajah 1:N & tentukan IN/OUT otomatis di server
+        const { data, error } = await supabaseClient.rpc("submit_kiosk_attendance_auto", {
             p_lat: kioskGeo.lat,
             p_lng: kioskGeo.lng,
             p_accuracy: kioskGeo.accuracy,
@@ -628,11 +460,21 @@ async function submitVerifiedAttendance(videoEl, descriptorArray) {
         updateLivenessProgress(100, "Selesai!");
         stopKioskCamera();
         showResultModal(data);
-        await loadKioskInit();
+        if (typeof showToast === "function") {
+            const label = data.type === "OUT" ? "Absen Pulang" : "Absen Masuk";
+            showToast(`${label} berhasil: ${data.employee_name}`, "success");
+        }
     } catch (err) {
-        console.error("submitVerifiedAttendance error:", err);
+        console.error("submitAutoAttendance error:", err);
         stopKioskCamera();
-        showKioskAlert(err.message || "Gagal menyimpan absensi.");
+        const msg = String(err.message || "Gagal menyimpan absensi.");
+        if (err.code === "PGRST202" || err.code === "42883" || msg.includes("submit_kiosk_attendance_auto")) {
+            showKioskAlert(
+                "Fungsi auto-detect belum aktif di Supabase. Jalankan file supabase/attendance-auto.sql di SQL Editor terlebih dahulu."
+            );
+        } else {
+            showKioskAlert(msg);
+        }
     } finally {
         kioskSubmitting = false;
         updateActionButtons();
@@ -647,7 +489,8 @@ function showResultModal(data) {
         body.innerHTML = `
             <div class="text-center mb-3">
                 <div class="fs-5 fw-bold">${kioskEscapeHtml(data.employee_name)}</div>
-                <span class="badge ${badgeClass} mt-1">${kioskEscapeHtml(labelType)} &bull; ${kioskEscapeHtml(data.status)}</span>
+                <div class="small text-muted mb-1">${kioskEscapeHtml(data.employee_code || "")}</div>
+                <span class="badge ${badgeClass}">${kioskEscapeHtml(labelType)} &bull; ${kioskEscapeHtml(data.status)}</span>
             </div>
             <table class="table table-sm mb-0">
                 <tr>
@@ -672,8 +515,7 @@ function showResultModal(data) {
 
     const modalEl = document.getElementById("attendanceResultModal");
     if (modalEl && typeof bootstrap !== "undefined") {
-        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-        modal.show();
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 }
 
@@ -684,8 +526,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("btnReloadKiosk")?.addEventListener("click", loadKioskInit);
     document.getElementById("btnRefreshGeo")?.addEventListener("click", requestGeolocation);
-    document.getElementById("employeeSelect")?.addEventListener("change", onEmployeeChange);
-    document.getElementById("btnStartClockIn")?.addEventListener("click", () => startVerification("IN"));
-    document.getElementById("btnStartClockOut")?.addEventListener("click", () => startVerification("OUT"));
+    document.getElementById("btnStartAutoAttendance")?.addEventListener("click", startAutoVerification);
     document.getElementById("btnCancelCamera")?.addEventListener("click", stopKioskCamera);
 });

@@ -752,3 +752,123 @@ function escapeHtml(value) {
         .replace(/'/g, "&#039;");
 
 }
+
+/* =====================================================
+   WA STOK MENIPIS (wa.me, GRATIS)
+===================================================== */
+
+function invNormalizeWaPhone(raw) {
+    let digits = String(raw || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+    return digits;
+}
+
+function getLowStockRows(threshold) {
+    return (inventoryData || [])
+        .filter((row) => row.items && row.colors && Number(row.stock || 0) <= threshold)
+        .sort((a, b) => Number(a.stock || 0) - Number(b.stock || 0));
+}
+
+function buildLowStockWaMessage(threshold) {
+    const rows = getLowStockRows(threshold);
+    const today = typeof formatLocalDateISO === "function" ? formatLocalDateISO() : "";
+
+    const lines = [
+        "*PERINGATAN STOK MENIPIS - VICTORY SOLO*",
+        `Tanggal: ${today} (batas <= ${threshold})`,
+        ""
+    ];
+
+    if (rows.length === 0) {
+        lines.push("Semua stok saat ini di atas batas menipis.");
+    } else {
+        rows.forEach((r) => {
+            const stock = Number(r.stock || 0);
+            const tag = stock <= 0 ? "HABIS" : `sisa ${stock}`;
+            lines.push(`- ${r.items.code} ${r.items.name} | Warna ${r.colors.color_no} (${r.colors.color_name}) : *${tag}*`);
+        });
+        lines.push("");
+        lines.push(`Total perlu restock: ${rows.length} item/warna.`);
+    }
+
+    return { rows, message: lines.join("\n") };
+}
+
+function openLowStockWaModal() {
+    const thEl = document.getElementById("lowStockThreshold");
+    const phoneEl = document.getElementById("waTargetPhone");
+
+    const savedThreshold = localStorage.getItem("sv_low_stock_threshold");
+    if (thEl) thEl.value = savedThreshold !== null ? savedThreshold : "5";
+
+    if (phoneEl) phoneEl.value = localStorage.getItem("sv_wa_target_phone") || "";
+
+    refreshLowStockWaPreview();
+
+    const modalEl = document.getElementById("lowStockWaModal");
+    if (modalEl && typeof bootstrap !== "undefined") {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+}
+
+function refreshLowStockWaPreview() {
+    const thEl = document.getElementById("lowStockThreshold");
+    const phoneEl = document.getElementById("waTargetPhone");
+    const previewEl = document.getElementById("lowStockWaPreview");
+    const badgeEl = document.getElementById("lowStockWaCountBadge");
+    const sendBtn = document.getElementById("btnSendLowStockWa");
+
+    const threshold = Math.max(0, Number(thEl?.value || 0));
+    localStorage.setItem("sv_low_stock_threshold", String(threshold));
+
+    if (phoneEl) {
+        localStorage.setItem("sv_wa_target_phone", phoneEl.value.trim());
+    }
+
+    const { rows, message } = buildLowStockWaMessage(threshold);
+    if (previewEl) previewEl.value = message;
+
+    if (badgeEl) {
+        badgeEl.textContent = `${rows.length} item`;
+        badgeEl.className = rows.length > 0 ? "badge bg-warning text-dark" : "badge bg-success";
+    }
+
+    if (sendBtn) {
+        sendBtn.disabled = rows.length === 0;
+    }
+}
+
+async function copyLowStockWaText() {
+    const text = document.getElementById("lowStockWaPreview")?.value || "";
+    if (!text) return;
+    try {
+        await navigator.clipboard.writeText(text);
+        showToast("Teks stok menipis berhasil disalin.", "success");
+    } catch (e) {
+        showToast("Gagal menyalin teks. Silakan salin manual dari kotak preview.", "warning");
+    }
+}
+
+function sendLowStockToWa() {
+    const thEl = document.getElementById("lowStockThreshold");
+    const phoneEl = document.getElementById("waTargetPhone");
+    const threshold = Math.max(0, Number(thEl?.value || 0));
+    const { rows, message } = buildLowStockWaMessage(threshold);
+
+    if (rows.length === 0) {
+        showToast("Tidak ada stok menipis untuk dikirim.", "info");
+        return;
+    }
+
+    const phone = invNormalizeWaPhone(phoneEl?.value || "");
+    const baseUrl = phone ? `https://wa.me/${phone}` : "https://wa.me/";
+    const waUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
+
+    const win = window.open(waUrl, "_blank", "noopener");
+    if (!win) {
+        showToast("Popup WhatsApp diblokir browser. Izinkan popup lalu coba lagi.", "warning");
+    } else {
+        showToast("Membuka WhatsApp dengan daftar stok menipis...", "success");
+    }
+}

@@ -64,6 +64,7 @@ function bindAbsensiAdminEvents() {
     document.getElementById("btnFilterRecap")?.addEventListener("click", loadAttendanceRecap);
     document.getElementById("btnExportRecapCsv")?.addEventListener("click", exportRecapCsv);
     document.getElementById("btnExportSummaryCsv")?.addEventListener("click", exportSummaryCsv);
+    document.getElementById("btnSendRecapWa")?.addEventListener("click", sendRecapToWa);
     document.getElementById("btnThisMonthRecap")?.addEventListener("click", setRecapThisMonth);
     document.getElementById("btnOpenManualAttendance")?.addEventListener("click", () => openManualAttendanceModal(null));
     document.getElementById("manualAttendanceForm")?.addEventListener("submit", saveManualAttendance);
@@ -957,5 +958,92 @@ async function saveAttendanceSettings(event) {
         showAbsensiAdminAlert(`Gagal menyimpan pengaturan: ${err.message || err}`);
     } finally {
         btn.disabled = false;
+    }
+}
+
+/* =====================================================
+   KIRIM REKAP ABSENSI KE WHATSAPP (wa.me, GRATIS)
+===================================================== */
+
+function normalizeWaPhone(raw) {
+    let digits = String(raw || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+    return digits;
+}
+
+function sendRecapToWa() {
+    const dateFrom = document.getElementById("recapDateFrom")?.value || formatLocalDateISO();
+    const dateTo = document.getElementById("recapDateTo")?.value || formatLocalDateISO();
+    const isSingleDay = dateFrom === dateTo;
+    const periode = isSingleDay ? dateFrom : `${dateFrom} s/d ${dateTo}`;
+
+    const hadir = adminRecapRows.filter((r) => r.status === "HADIR");
+    const telat = adminRecapRows.filter((r) => r.status === "TELAT");
+    const izinAlpha = adminRecapRows.filter((r) => r.status === "IZIN" || r.status === "ALPHA");
+
+    const lines = [
+        "*REKAP ABSENSI VICTORY SOLO*",
+        `Periode: ${periode}`,
+        ""
+    ];
+
+    lines.push(`*Hadir Tepat (${hadir.length}):*`);
+    if (hadir.length) {
+        hadir.forEach((r) => {
+            const name = r.employees?.full_name || "-";
+            const t = r.clock_in_at ? formatAdminTimeWib(r.clock_in_at) + " WIB" : "-";
+            const autoTag = isRowAutoCheckout(r) ? " [Auto Out]" : "";
+            lines.push(`- ${name} (${t})${autoTag}`);
+        });
+    } else {
+        lines.push("- Tidak ada");
+    }
+
+    lines.push("");
+    lines.push(`*Telat (${telat.length}):*`);
+    if (telat.length) {
+        telat.forEach((r) => {
+            const name = r.employees?.full_name || "-";
+            const t = r.clock_in_at ? formatAdminTimeWib(r.clock_in_at) + " WIB" : "-";
+            lines.push(`- ${name} (${t})`);
+        });
+    } else {
+        lines.push("- Tidak ada");
+    }
+
+    if (izinAlpha.length) {
+        lines.push("");
+        lines.push(`*Izin / Alpha (${izinAlpha.length}):*`);
+        izinAlpha.forEach((r) => {
+            const name = r.employees?.full_name || "-";
+            const note = r.notes ? ` - ${r.notes}` : "";
+            lines.push(`- ${name} [${r.status}]${note}`);
+        });
+    }
+
+    // Jika filter 1 hari, tampilkan karyawan aktif yang belum absen
+    if (isSingleDay && adminEmployees.length > 0) {
+        const presentIds = new Set(adminRecapRows.map((r) => r.employee_id));
+        const absent = adminEmployees.filter((e) => e.is_active && !presentIds.has(e.id));
+        lines.push("");
+        lines.push(`*Belum Absen (${absent.length}):*`);
+        if (absent.length) {
+            absent.forEach((e) => lines.push(`- ${e.full_name}`));
+        } else {
+            lines.push("- Semua karyawan aktif sudah tercatat");
+        }
+    }
+
+    const message = lines.join("\n");
+    const savedPhone = normalizeWaPhone(localStorage.getItem("sv_wa_target_phone") || "");
+    const baseUrl = savedPhone ? `https://wa.me/${savedPhone}` : "https://wa.me/";
+    const waUrl = `${baseUrl}?text=${encodeURIComponent(message)}`;
+
+    const win = window.open(waUrl, "_blank", "noopener");
+    if (!win) {
+        showToast("Popup WhatsApp diblokir browser. Izinkan popup lalu coba lagi.", "warning");
+    } else {
+        showToast("Membuka WhatsApp dengan rekap absensi...", "success");
     }
 }
