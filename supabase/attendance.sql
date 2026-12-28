@@ -14,7 +14,7 @@ create table if not exists public.attendance_settings (
     work_start_time time not null default '08:30:00',
     late_tolerance_minutes integer not null default 15 check (late_tolerance_minutes >= 0),
     work_end_time time not null default '17:00:00',
-    face_match_threshold double precision not null default 0.55
+    face_match_threshold double precision not null default 0.42
         check (face_match_threshold > 0.2 and face_match_threshold < 1.2),
     updated_at timestamptz not null default now()
 );
@@ -505,3 +505,52 @@ create policy attendance_photos_admin_delete
         bucket_id = 'attendance-photos'
         and public.is_attendance_admin()
     );
+
+
+-- 9. AUTO-CHECKOUT HARIAN OTOMATIS (23:55 WIB = 16:55 UTC)
+create extension if not exists pg_cron;
+
+create or replace function public.auto_checkout_forgotten()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_today_wib date := (now() at time zone 'Asia/Jakarta')::date;
+    v_work_end time;
+    v_updated integer;
+begin
+    select work_end_time
+    into v_work_end
+    from public.attendance_settings
+    where id = 1;
+
+    if v_work_end is null then
+        v_work_end := '17:00:00'::time;
+    end if;
+
+    update public.attendances a
+    set
+        clock_out_at = ((a.attendance_date + v_work_end) at time zone 'Asia/Jakarta'),
+        notes = coalesce(nullif(btrim(a.notes), '') || ' | ', '') || 'Auto checkout (lupa absen pulang)',
+        updated_at = now()
+    where a.clock_in_at is not null
+      and a.clock_out_at is null
+      and a.attendance_date <= v_today_wib;
+
+    get diagnostics v_updated = row_count;
+    return v_updated;
+end;
+$$;
+
+select cron.unschedule('auto-checkout-wib')
+where exists (
+    select 1 from cron.job where jobname = 'auto-checkout-wib'
+);
+
+select cron.schedule(
+    'auto-checkout-wib',
+    '55 16 * * *',
+    $$select public.auto_checkout_forgotten();$$
+);

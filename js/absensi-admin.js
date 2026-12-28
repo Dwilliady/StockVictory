@@ -63,6 +63,11 @@ function bindAbsensiAdminEvents() {
     document.getElementById("btnResetFace")?.addEventListener("click", resetAdminFace);
     document.getElementById("btnFilterRecap")?.addEventListener("click", loadAttendanceRecap);
     document.getElementById("btnExportRecapCsv")?.addEventListener("click", exportRecapCsv);
+    document.getElementById("btnExportSummaryCsv")?.addEventListener("click", exportSummaryCsv);
+    document.getElementById("btnThisMonthRecap")?.addEventListener("click", setRecapThisMonth);
+    document.getElementById("btnOpenManualAttendance")?.addEventListener("click", () => openManualAttendanceModal(null));
+    document.getElementById("manualAttendanceForm")?.addEventListener("submit", saveManualAttendance);
+    document.getElementById("btnDeleteManualAtt")?.addEventListener("click", deleteManualAttendance);
     document.getElementById("attendanceSettingsForm")?.addEventListener("submit", saveAttendanceSettings);
     document.getElementById("btnUseCurrentLocation")?.addEventListener("click", fillCurrentGpsToSettings);
 }
@@ -432,6 +437,7 @@ async function loadAttendanceRecap() {
         .from("attendances")
         .select(`
             id,
+            employee_id,
             attendance_date,
             clock_in_at,
             clock_in_distance_m,
@@ -462,7 +468,7 @@ async function loadAttendanceRecap() {
     if (error) {
         console.error("loadAttendanceRecap error:", error);
         if (tbody) {
-            tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">Gagal memuat rekap: ${escapeHtml(error.message)}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">Gagal memuat rekap: ${escapeHtml(error.message)}</td></tr>`;
         }
         return;
     }
@@ -471,18 +477,99 @@ async function loadAttendanceRecap() {
     renderAttendanceRecap();
 }
 
+function calcWorkMinutes(row) {
+    if (!row.clock_in_at || !row.clock_out_at) return 0;
+    const start = new Date(row.clock_in_at).getTime();
+    const end = new Date(row.clock_out_at).getTime();
+    if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return 0;
+    return Math.round((end - start) / 60000);
+}
+
+function formatDurationMinutes(minutes) {
+    if (!minutes || minutes <= 0) return "-";
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return `${h}j ${m}m`;
+}
+
+function isRowAutoCheckout(row) {
+    return Boolean(row.notes && row.notes.toLowerCase().includes("auto checkout"));
+}
+
+function buildEmployeeSummaryRows() {
+    const map = new Map();
+    adminRecapRows.forEach((row) => {
+        const key = row.employee_id;
+        if (!map.has(key)) {
+            map.set(key, {
+                employee_code: row.employees?.employee_code || "-",
+                full_name: row.employees?.full_name || "-",
+                hadir: 0,
+                telat: 0,
+                izin: 0,
+                alpha: 0,
+                auto_out: 0,
+                total_minutes: 0
+            });
+        }
+        const agg = map.get(key);
+        if (row.status === "HADIR") agg.hadir += 1;
+        else if (row.status === "TELAT") agg.telat += 1;
+        else if (row.status === "IZIN") agg.izin += 1;
+        else if (row.status === "ALPHA") agg.alpha += 1;
+        if (isRowAutoCheckout(row)) agg.auto_out += 1;
+        agg.total_minutes += calcWorkMinutes(row);
+    });
+    return Array.from(map.values()).sort((a, b) => a.full_name.localeCompare(b.full_name));
+}
+
+function renderRecapSummaryTable() {
+    const tbody = document.getElementById("recapSummaryTableBody");
+    if (!tbody) return;
+
+    const summary = buildEmployeeSummaryRows();
+    if (summary.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">Belum ada data pada rentang tanggal ini.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = summary
+        .map((s) => `
+            <tr>
+                <td>
+                    <span class="fw-semibold">${escapeHtml(s.employee_code)}</span> - ${escapeHtml(s.full_name)}
+                </td>
+                <td class="text-center text-success fw-semibold">${s.hadir}</td>
+                <td class="text-center text-warning fw-semibold">${s.telat}</td>
+                <td class="text-center text-secondary">${s.izin}</td>
+                <td class="text-center text-danger">${s.alpha}</td>
+                <td class="text-center text-info">${s.auto_out}</td>
+                <td class="text-end fw-semibold">${formatDurationMinutes(s.total_minutes)}</td>
+            </tr>
+        `)
+        .join("");
+}
+
 function renderAttendanceRecap() {
     const tbody = document.getElementById("recapTableBody");
     const countHadir = adminRecapRows.filter((r) => r.status === "HADIR").length;
     const countTelat = adminRecapRows.filter((r) => r.status === "TELAT").length;
+    const countIzinAlpha = adminRecapRows.filter((r) => r.status === "IZIN" || r.status === "ALPHA").length;
+    const countAuto = adminRecapRows.filter((r) => isRowAutoCheckout(r)).length;
 
     document.getElementById("recapCountHadir").textContent = countHadir;
     document.getElementById("recapCountTelat").textContent = countTelat;
+    const izinAlphaEl = document.getElementById("recapCountIzinAlpha");
+    if (izinAlphaEl) izinAlphaEl.textContent = countIzinAlpha;
+    const autoEl = document.getElementById("recapCountAuto");
+    if (autoEl) autoEl.textContent = countAuto;
     document.getElementById("recapCountTotal").textContent = adminRecapRows.length;
+
+    renderRecapSummaryTable();
 
     if (!tbody) return;
     if (adminRecapRows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">Tidak ada data absensi pada rentang tanggal ini.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">Tidak ada data absensi pada rentang tanggal ini.</td></tr>`;
         return;
     }
 
@@ -496,11 +583,8 @@ function renderAttendanceRecap() {
                 ? `<div class="fw-semibold">${formatAdminTimeWib(row.clock_in_at)}</div>
                    <small class="text-muted">${Math.round(row.clock_in_distance_m || 0)} m</small>`
                 : "-";
-            
-            const isAutoOut = Boolean(
-                row.notes && row.notes.toLowerCase().includes("auto checkout")
-            );
 
+            const isAutoOut = isRowAutoCheckout(row);
             const outInfo = row.clock_out_at
                 ? `<div class="fw-semibold">${formatAdminTimeWib(row.clock_out_at)}</div>
                    ${isAutoOut
@@ -508,34 +592,206 @@ function renderAttendanceRecap() {
                        : `<small class="text-muted">${Math.round(row.clock_out_distance_m || 0)} m</small>`}`
                 : `<span class="text-muted">-</span>`;
 
+            const durationText = formatDurationMinutes(calcWorkMinutes(row));
+
             const badgeClass = row.status === "TELAT"
                 ? "bg-warning text-dark"
                 : row.status === "HADIR"
                     ? "bg-success"
-                    : "bg-secondary";
+                    : row.status === "ALPHA"
+                        ? "bg-danger"
+                        : "bg-secondary";
+
+            const notesHint = row.notes && !isAutoOut
+                ? `<div class="small text-muted">${escapeHtml(row.notes)}</div>`
+                : "";
 
             const hasPhoto = Boolean(row.clock_in_photo_path || row.clock_out_photo_path);
 
             return `
                 <tr>
                     <td>${escapeHtml(row.attendance_date)}</td>
-                    <td>${empLabel}</td>
+                    <td>${empLabel}${notesHint}</td>
                     <td>${inInfo}</td>
                     <td>${outInfo}</td>
+                    <td class="text-nowrap">${durationText}</td>
                     <td><span class="badge ${badgeClass}">${escapeHtml(row.status)}</span></td>
                     <td class="text-end">
-                        <button
-                            type="button"
-                            class="btn btn-outline-primary btn-sm"
-                            onclick="viewAttendancePhotos(${row.id})"
-                            ${hasPhoto ? "" : "disabled"}>
-                            <i class="bi bi-image"></i> Foto
-                        </button>
+                        <div class="btn-group btn-group-sm">
+                            <button
+                                type="button"
+                                class="btn btn-outline-primary"
+                                onclick="viewAttendancePhotos(${row.id})"
+                                title="Lihat Foto"
+                                ${hasPhoto ? "" : "disabled"}>
+                                <i class="bi bi-image"></i>
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary"
+                                onclick="openManualAttendanceModal(${row.id})"
+                                title="Edit Status / Catatan">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                        </div>
                     </td>
                 </tr>
             `;
         })
         .join("");
+}
+
+function setRecapThisMonth() {
+    const now = new Date();
+    const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+    document.getElementById("recapDateFrom").value = formatLocalDateISO(firstDay);
+    document.getElementById("recapDateTo").value = formatLocalDateISO(now);
+    loadAttendanceRecap();
+}
+
+function openManualAttendanceModal(rowId) {
+    const sel = document.getElementById("manualAttEmployee");
+    if (sel) {
+        sel.innerHTML = `<option value="">-- Pilih Karyawan --</option>` +
+            adminEmployees
+                .map((e) => `<option value="${e.id}">${escapeHtml(e.employee_code)} - ${escapeHtml(e.full_name)}</option>`)
+                .join("");
+    }
+
+    const title = document.getElementById("manualAttendanceModalTitle");
+    const idEl = document.getElementById("manualAttId");
+    const dateEl = document.getElementById("manualAttDate");
+    const statusEl = document.getElementById("manualAttStatus");
+    const notesEl = document.getElementById("manualAttNotes");
+    const delBtn = document.getElementById("btnDeleteManualAtt");
+
+    if (rowId) {
+        const row = adminRecapRows.find((r) => r.id === rowId);
+        if (!row) return;
+        title.textContent = "Edit Status / Catatan Absensi";
+        idEl.value = row.id;
+        sel.value = row.employee_id;
+        sel.disabled = true;
+        dateEl.value = row.attendance_date;
+        dateEl.disabled = true;
+        statusEl.value = row.status;
+        notesEl.value = row.notes || "";
+        delBtn.classList.remove("d-none");
+    } else {
+        title.textContent = "Input Izin / Absensi Manual";
+        idEl.value = "";
+        sel.disabled = false;
+        dateEl.disabled = false;
+        dateEl.value = formatLocalDateISO();
+        statusEl.value = "IZIN";
+        notesEl.value = "";
+        delBtn.classList.add("d-none");
+    }
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById("manualAttendanceModal")).show();
+}
+
+async function saveManualAttendance(event) {
+    event.preventDefault();
+    const btn = document.getElementById("btnSaveManualAtt");
+    btn.disabled = true;
+
+    try {
+        const existingId = document.getElementById("manualAttId").value.trim();
+        const status = document.getElementById("manualAttStatus").value;
+        const notes = document.getElementById("manualAttNotes").value.trim() || null;
+
+        if (existingId) {
+            const { error } = await supabaseClient
+                .from("attendances")
+                .update({
+                    status,
+                    notes,
+                    updated_at: new Date().toISOString()
+                })
+                .eq("id", Number(existingId));
+            if (error) throw error;
+        } else {
+            const employeeId = Number(document.getElementById("manualAttEmployee").value);
+            const attendanceDate = document.getElementById("manualAttDate").value;
+            if (!employeeId || !attendanceDate) {
+                alert("Pilih karyawan dan tanggal terlebih dahulu.");
+                return;
+            }
+            const { error } = await supabaseClient
+                .from("attendances")
+                .upsert(
+                    {
+                        employee_id: employeeId,
+                        attendance_date: attendanceDate,
+                        status,
+                        notes,
+                        updated_at: new Date().toISOString()
+                    },
+                    { onConflict: "employee_id,attendance_date" }
+                );
+            if (error) throw error;
+        }
+
+        bootstrap.Modal.getInstance(document.getElementById("manualAttendanceModal"))?.hide();
+        showAbsensiAdminAlert("Data absensi berhasil disimpan.", "success");
+        await loadAttendanceRecap();
+    } catch (err) {
+        console.error("saveManualAttendance error:", err);
+        alert(`Gagal menyimpan data: ${err.message || err}`);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function deleteManualAttendance() {
+    const existingId = document.getElementById("manualAttId").value.trim();
+    if (!existingId) return;
+    if (!confirm("Hapus catatan absensi ini?")) return;
+
+    const { error } = await supabaseClient
+        .from("attendances")
+        .delete()
+        .eq("id", Number(existingId));
+
+    if (error) {
+        alert(`Gagal menghapus data: ${error.message}`);
+        return;
+    }
+
+    bootstrap.Modal.getInstance(document.getElementById("manualAttendanceModal"))?.hide();
+    showAbsensiAdminAlert("Data absensi berhasil dihapus.", "success");
+    await loadAttendanceRecap();
+}
+
+function exportSummaryCsv() {
+    const summary = buildEmployeeSummaryRows();
+    if (summary.length === 0) {
+        alert("Tidak ada data ringkasan untuk diexport.");
+        return;
+    }
+    const header = ["Kode", "Nama", "Hadir", "Telat", "Izin", "Alpha", "Auto Checkout", "Total Jam Kerja"];
+    const csvEscape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = [
+        header.join(","),
+        ...summary.map((s) => [
+            s.employee_code,
+            s.full_name,
+            s.hadir,
+            s.telat,
+            s.izin,
+            s.alpha,
+            s.auto_out,
+            formatDurationMinutes(s.total_minutes)
+        ].map(csvEscape).join(","))
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ringkasan-absensi-${formatLocalDateISO()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
 }
 
 async function viewAttendancePhotos(rowId) {
@@ -588,7 +844,7 @@ function exportRecapCsv() {
         return;
     }
 
-    const header = ["Tanggal", "Kode", "Nama", "Jam Masuk WIB", "Jarak Masuk (m)", "Jam Pulang WIB", "Jarak Pulang (m)", "Status", "Keterangan"];
+    const header = ["Tanggal", "Kode", "Nama", "Jam Masuk WIB", "Jarak Masuk (m)", "Jam Pulang WIB", "Jarak Pulang (m)", "Durasi", "Status", "Keterangan"];
     const csvEscape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
     const lines = [
@@ -601,6 +857,7 @@ function exportRecapCsv() {
             r.clock_in_distance_m != null ? Math.round(r.clock_in_distance_m) : "",
             formatAdminTimeWib(r.clock_out_at),
             r.clock_out_distance_m != null ? Math.round(r.clock_out_distance_m) : "",
+            formatDurationMinutes(calcWorkMinutes(r)),
             r.status,
             r.notes || ""
         ].map(csvEscape).join(","))

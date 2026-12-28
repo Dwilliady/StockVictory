@@ -90,26 +90,32 @@
             <div class="card shadow-sm border-0 mb-3">
                 <div class="card-body">
                     <div class="row g-2 align-items-end">
-                        <div class="col-md-3 col-6">
+                        <div class="col-md-2 col-6">
                             <label for="recapDateFrom" class="form-label small fw-semibold mb-1">Dari Tanggal</label>
                             <input type="date" id="recapDateFrom" class="form-control form-control-sm">
                         </div>
-                        <div class="col-md-3 col-6">
+                        <div class="col-md-2 col-6">
                             <label for="recapDateTo" class="form-label small fw-semibold mb-1">Sampai Tanggal</label>
                             <input type="date" id="recapDateTo" class="form-control form-control-sm">
                         </div>
-                        <div class="col-md-3 col-6">
+                        <div class="col-md-3 col-12">
                             <label for="recapEmployeeFilter" class="form-label small fw-semibold mb-1">Karyawan</label>
                             <select id="recapEmployeeFilter" class="form-select form-select-sm">
                                 <option value="">Semua Karyawan</option>
                             </select>
                         </div>
-                        <div class="col-md-3 col-6 d-flex gap-2">
-                            <button type="button" id="btnFilterRecap" class="btn btn-primary btn-sm w-100">
+                        <div class="col-md-5 col-12 d-flex flex-wrap gap-2">
+                            <button type="button" id="btnFilterRecap" class="btn btn-primary btn-sm">
                                 <i class="bi bi-search me-1"></i>Tampilkan
                             </button>
-                            <button type="button" id="btnExportRecapCsv" class="btn btn-outline-success btn-sm">
-                                <i class="bi bi-download"></i>
+                            <button type="button" id="btnThisMonthRecap" class="btn btn-outline-secondary btn-sm">
+                                Bulan Ini
+                            </button>
+                            <button type="button" id="btnOpenManualAttendance" class="btn btn-success btn-sm">
+                                <i class="bi bi-plus-circle me-1"></i>Input Izin / Manual
+                            </button>
+                            <button type="button" id="btnExportRecapCsv" class="btn btn-outline-success btn-sm" title="Export CSV Harian">
+                                <i class="bi bi-download me-1"></i>CSV
                             </button>
                         </div>
                     </div>
@@ -117,19 +123,31 @@
             </div>
 
             <div class="row g-2 mb-3">
-                <div class="col-md-4 col-4">
+                <div class="col-md col-4">
                     <div class="card border-0 shadow-sm text-center py-2">
                         <small class="text-muted">Hadir Tepat</small>
                         <div id="recapCountHadir" class="fs-4 fw-bold text-success">0</div>
                     </div>
                 </div>
-                <div class="col-md-4 col-4">
+                <div class="col-md col-4">
                     <div class="card border-0 shadow-sm text-center py-2">
                         <small class="text-muted">Telat</small>
                         <div id="recapCountTelat" class="fs-4 fw-bold text-warning">0</div>
                     </div>
                 </div>
-                <div class="col-md-4 col-4">
+                <div class="col-md col-4">
+                    <div class="card border-0 shadow-sm text-center py-2">
+                        <small class="text-muted">Izin / Alpha</small>
+                        <div id="recapCountIzinAlpha" class="fs-4 fw-bold text-secondary">0</div>
+                    </div>
+                </div>
+                <div class="col-md col-6">
+                    <div class="card border-0 shadow-sm text-center py-2">
+                        <small class="text-muted">Auto-Checkout</small>
+                        <div id="recapCountAuto" class="fs-4 fw-bold text-info">0</div>
+                    </div>
+                </div>
+                <div class="col-md col-6">
                     <div class="card border-0 shadow-sm text-center py-2">
                         <small class="text-muted">Total Baris</small>
                         <div id="recapCountTotal" class="fs-4 fw-bold text-primary">0</div>
@@ -137,7 +155,45 @@
                 </div>
             </div>
 
+            <!-- Ringkasan per Karyawan -->
+            <div class="card shadow-sm border-0 mb-3">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">
+                        <i class="bi bi-table me-1 text-primary"></i>Ringkasan per Karyawan (Periode Filter)
+                    </span>
+                    <button type="button" id="btnExportSummaryCsv" class="btn btn-outline-success btn-sm py-0 px-2">
+                        <i class="bi bi-download me-1"></i>CSV Ringkasan
+                    </button>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Karyawan</th>
+                                    <th class="text-center">Hadir</th>
+                                    <th class="text-center">Telat</th>
+                                    <th class="text-center">Izin</th>
+                                    <th class="text-center">Alpha</th>
+                                    <th class="text-center">Auto Out</th>
+                                    <th class="text-end">Total Jam Kerja</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recapSummaryTableBody">
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted py-3">Belum ada data pada rentang tanggal ini.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabel Detail Harian -->
             <div class="card shadow-sm border-0">
+                <div class="card-header bg-white fw-semibold">
+                    Detail Absensi Harian
+                </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
@@ -147,13 +203,14 @@
                                     <th>Karyawan</th>
                                     <th>Masuk</th>
                                     <th>Pulang</th>
+                                    <th>Durasi</th>
                                     <th>Status</th>
-                                    <th class="text-end">Bukti</th>
+                                    <th class="text-end">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="recapTableBody">
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">Pilih tanggal lalu klik Tampilkan.</td>
+                                    <td colspan="7" class="text-center text-muted py-4">Pilih tanggal lalu klik Tampilkan.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -314,6 +371,53 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             <div class="modal-body" id="attendancePhotoModalBody"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Input Izin / Sakit / Manual Absensi -->
+<div class="modal fade" id="manualAttendanceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="manualAttendanceForm">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="manualAttendanceModalTitle">Input Izin / Absensi Manual</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="manualAttId">
+                    <div class="mb-3">
+                        <label for="manualAttEmployee" class="form-label fw-semibold">Karyawan</label>
+                        <select id="manualAttEmployee" class="form-select" required>
+                            <option value="">-- Pilih Karyawan --</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="manualAttDate" class="form-label fw-semibold">Tanggal</label>
+                        <input type="date" id="manualAttDate" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="manualAttStatus" class="form-label fw-semibold">Status</label>
+                        <select id="manualAttStatus" class="form-select" required>
+                            <option value="IZIN">IZIN (Izin / Sakit / Cuti)</option>
+                            <option value="ALPHA">ALPHA (Tidak Hadir Tanpa Keterangan)</option>
+                            <option value="HADIR">HADIR (Koreksi Manual)</option>
+                            <option value="TELAT">TELAT (Koreksi Manual)</option>
+                        </select>
+                    </div>
+                    <div class="mb-0">
+                        <label for="manualAttNotes" class="form-label fw-semibold">Catatan / Alasan</label>
+                        <textarea id="manualAttNotes" class="form-control" rows="2" placeholder="mis. Sakit demam, Cuti tahunan, Koreksi lupa absen..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-danger me-auto d-none" id="btnDeleteManualAtt">
+                        Hapus
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary" id="btnSaveManualAtt">Simpan</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
