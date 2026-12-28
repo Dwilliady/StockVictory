@@ -346,8 +346,9 @@ function updateActionButtons() {
 ===================================================== */
 
 function buildRandomLivenessChallenges() {
-    const turn = Math.random() < 0.5 ? "TURN_LEFT" : "TURN_RIGHT";
-    return ["BLINK", turn];
+    return Math.random() < 0.5
+        ? ["TURN_LEFT", "TURN_RIGHT"]
+        : ["TURN_RIGHT", "TURN_LEFT"];
 }
 
 function getChallengeInstruction(code) {
@@ -550,9 +551,9 @@ async function runVerificationLoop() {
             /* Video di-mirror CSS scaleX(-1):
                Saat user tengok kiri layar, noseTip bergerak ke kanan frame mentah (yaw > 0.08).
                Saat user tengok kanan layar, noseTip bergerak ke kiri frame mentah (yaw < -0.08). */
-            if (step === "TURN_LEFT" && yaw > 0.075) {
+            if (step === "TURN_LEFT" && yaw > 0.060) {
                 kioskChallengeIndex += 1;
-            } else if (step === "TURN_RIGHT" && yaw < -0.075) {
+            } else if (step === "TURN_RIGHT" && yaw < -0.060) {
                 kioskChallengeIndex += 1;
             }
         }
