@@ -15,6 +15,8 @@ let kioskActionType = null; // "IN" | "OUT"
 let kioskChallengeSteps = [];
 let kioskChallengeIndex = 0;
 let kioskBlinkState = "open"; // "open" -> "closed" -> "open"
+let kioskEarSamples = [];
+let kioskBaselineEar = null;
 let kioskClockInterval = null;
 
 function kioskEscapeHtml(value) {
@@ -437,6 +439,8 @@ async function startVerification(type) {
     kioskChallengeSteps = buildRandomLivenessChallenges();
     kioskChallengeIndex = 0;
     kioskBlinkState = "open";
+    kioskEarSamples = [];
+kioskBaselineEar = null;
     updateActionButtons();
 
     const modelText = document.getElementById("modelStatusText");
@@ -516,12 +520,31 @@ async function runVerificationLoop() {
 
         if (step === "BLINK") {
             const ear = getAverageEAR(detection.landmarks);
-            if (kioskBlinkState === "open" && ear < 0.24) {
-                kioskBlinkState = "closed";
-            } else if (kioskBlinkState === "closed" && ear > 0.27) {
-                kioskBlinkState = "open";
-                kioskChallengeIndex += 1;
+
+            // Kumpulkan 5 frame awal untuk kalibrasi ukuran mata terbuka tiap orang
+            if (kioskBaselineEar === null) {
+                kioskEarSamples.push(ear);
+                setOverlayBanner("Tahan sebentar, kalibrasi mata...");
+                if (kioskEarSamples.length >= 5) {
+                    const sum = kioskEarSamples.reduce((a, b) => a + b, 0);
+                    kioskBaselineEar = sum / kioskEarSamples.length;
+                }
+                kioskLoopTimer = setTimeout(runVerificationLoop, 60);
+                return;
             }
+
+            const closeThreshold = Math.max(0.18, kioskBaselineEar * 0.80);
+            const openThreshold = kioskBaselineEar * 0.90;
+
+            if (kioskBlinkState === "open" && ear < closeThreshold) {
+                kioskBlinkState = "closed";
+            setOverlayBanner("Bagus! Sekarang buka mata Anda");
+    } else if (kioskBlinkState === "closed" && ear > openThreshold) {
+        kioskBlinkState = "open";
+        kioskChallengeIndex += 1;
+    } else if (kioskBlinkState === "open") {
+        setOverlayBanner("Tutup mata ±1 detik lalu buka");
+    }
         } else if (step === "TURN_LEFT" || step === "TURN_RIGHT") {
             const yaw = getHeadYawRatio(detection.landmarks);
             /* Video di-mirror CSS scaleX(-1):
@@ -543,7 +566,8 @@ async function runVerificationLoop() {
                 `Langkah ${kioskChallengeIndex + 1}/${kioskChallengeSteps.length}: ${instr}`
             );
             setOverlayBanner(instr);
-            kioskLoopTimer = setTimeout(runVerificationLoop, 180);
+            const delayMs = kioskChallengeSteps[kioskChallengeIndex] === "BLINK" ? 60 : 140;
+            kioskLoopTimer = setTimeout(runVerificationLoop, delayMs);
             return;
         }
 
