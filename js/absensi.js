@@ -519,10 +519,27 @@ function showResultModal(data) {
     }
 }
 
+async function preloadKioskFaceModels() {
+    const modelText = document.getElementById("modelStatusText");
+    try {
+        await loadFaceModels((status) => {
+            if (modelText) modelText.textContent = status;
+        });
+        if (modelText) {
+            modelText.innerHTML = `<span class="text-success"><i class="bi bi-check-circle me-1"></i>Model wajah siap</span>`;
+        }
+    } catch (err) {
+        console.warn("Preload face models warning:", err);
+        if (modelText) modelText.textContent = "Model akan dimuat saat klik scan.";
+    }
+}
+
+
 document.addEventListener("DOMContentLoaded", () => {
     startKioskClock();
     loadKioskInit();
     requestGeolocation();
+    preloadKioskFaceModels();
 
     document.getElementById("btnReloadKiosk")?.addEventListener("click", loadKioskInit);
     document.getElementById("btnRefreshGeo")?.addEventListener("click", requestGeolocation);

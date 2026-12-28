@@ -28,19 +28,14 @@ async function loadFaceModels(onProgress) {
 
     faceModelsLoadPromise = (async () => {
         if (typeof onProgress === "function") {
-            onProgress("Memuat model deteksi wajah (1/3)...");
+            onProgress("Menyiapkan model wajah...");
         }
-        await faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_CDN);
 
-        if (typeof onProgress === "function") {
-            onProgress("Memuat model landmark wajah (2/3)...");
-        }
-        await faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODEL_CDN);
-
-        if (typeof onProgress === "function") {
-            onProgress("Memuat model pengenalan wajah (3/3)...");
-        }
-        await faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_CDN);
+        await Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_CDN),
+            faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODEL_CDN),
+            faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_CDN)
+        ]);
 
         if (typeof onProgress === "function") {
             onProgress("Model wajah siap.");
